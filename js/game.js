@@ -5,7 +5,9 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const has = id => !!G.owned[id];
 let PADS = STAGES[0].pads;
-const SELL = ['cooked', 'soup'];
+const SELL = ['cooked', 'soup', 'tool'];
+const NODE = { log: 'tree', fish: 'hole', ore: 'ore' }; // 採れる物 → CFG の設定名
+const perFood = f => Object.fromEntries(SELL.map(t => [t, f(t)]));
 const stage = () => STAGES[G.stage];
 const emit = (type, x = 0, z = 0, data) => { if (G.events.length < 200) G.events.push({ type, x, z, data }); };
 const levelOf = (a, b) => (has(b) ? 2 : has(a) ? 1 : 0);
@@ -17,19 +19,19 @@ function warmRadius() {
   const lv = fireLv();
   return CFG.fire.radius[lv] * (0.55 + 0.45 * clamp(G.fuel / (CFG.fire.max[lv] * 0.35), 0, 1));
 }
-const isWarm = e => dist(e, FURNACE) < G.radius;
+const isWarm = e => dist(e, FURNACE) < G.radius || stage().springs.some(s => dist(e, s) < s.r);
 
-function newBag() { return { log: 0, raw: 0, fish: 0, cooked: 0, soup: 0 }; }
+function newBag() { return { log: 0, raw: 0, fish: 0, ore: 0, cooked: 0, soup: 0, tool: 0 }; }
 
 function newGame(save, stageNo = 0) {
   G.stage = clamp(save && save.stage !== undefined ? save.stage | 0 : stageNo, 0, STAGES.length - 1);
   const S = stage(); PADS = S.pads;
   Object.assign(G, {
     time: 0, money: 0, earned: 0, owned: {}, paid: {}, fuel: 0, fuelIn: 0, radius: 0, won: false, everLit: false,
-    stock: { cooked: 0, soup: 0 }, stockIn: { cooked: 0, soup: 0 }, cash: 0, sellT: 0, custT: 0, customers: [],
+    stock: perFood(() => 0), stockIn: perFood(() => 0), hazards: [], rockT: 0, cash: 0, sellT: 0, custT: 0, customers: [],
     grills: S.stations.map(g => ({ ...g, raw: 0, rawIn: 0, cooked: 0, t: 0 })),
     player: { x: 0, z: 5.5, dir: Math.PI, vx: 0, vz: 0, sx: 0, sz: 0, hp: 100, bag: newBag(), inc: newBag(), swingT: 0, swing: 0, frozen: 0, act: 0, payT: 0, walk: 0 },
-    holes: S.holes.map(([x, z]) => ({ x, z, type: 'fish', hp: CFG.hole.hp, shake: 0, dead: 0, grow: 1 })), boss: null,
+    holes: S.holes.map(([x, z]) => ({ x, z, type: S.node, hp: CFG[NODE[S.node]].hp, shake: 0, dead: 0, grow: 1 })), boss: null,
     trees: [], deer: [], bears: [], workers: [], drops: [], flyers: [], events: [], fullT: 0,
     bliz: { on: false, t: S.blizzard.first, n: 0, warned: false }, towerT: {}, kills: 0,
   });
@@ -37,7 +39,7 @@ function newGame(save, stageNo = 0) {
     G.money = save.money | 0; G.earned = save.earned | 0; G.time = +save.time || 0; G.won = !!save.won;
     G.fuel = +save.fuel || 0; G.everLit = !!save.everLit; G.kills = save.kills | 0;
     for (const p of PADS) { if (save.owned && save.owned[p.id]) G.owned[p.id] = true; if (save.paid && save.paid[p.id]) G.paid[p.id] = save.paid[p.id] | 0; }
-    G.stock.cooked = (save.stock ? save.stock.cooked : save.counter) | 0; G.stock.soup = save.stock ? save.stock.soup | 0 : 0; G.cash = save.cash | 0;
+    G.stock = perFood(t => (save.stock ? save.stock[t] : t === 'cooked' ? save.counter : 0) | 0); G.cash = save.cash | 0;
   }
   // 木:キャンプと南の道を避けて配置
   let seed = S.seed; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -46,6 +48,7 @@ function newGame(save, stageNo = 0) {
     if (d < 11 || (x > 1 && x < 7 && z > 0)) continue;
     if (Math.abs(x) > 13 && Math.abs(x) < 22 && Math.abs(z) < 8 && r() < 0.88) continue; // 狩り場の空き地
     if (S.lake && lakeDist({ x, z }) < 1.25) continue;
+    if (S.springs.some(s => Math.hypot(s.x - x, s.z - z) < s.r + 1.3) || (S.node === 'ore' && S.holes.some(h => Math.hypot(h[0] - x, h[1] - z) < 2.4))) continue;
     if (z < -20 && r() < 0.55) continue;
     if (G.trees.some(t => Math.hypot(t.x - x, t.z - z) < 1.9)) continue;
     G.trees.push({ x, z, type: 'log', hp: CFG.tree.hp, s: 0.85 + r() * 0.5, shake: 0, dead: 0, grow: 1, ry: r() * 6 });
@@ -67,14 +70,14 @@ function saveData() {
 }
 
 function spawnBoss() {
-  addFoe({ x: 0, z: -24 }, true, 'boss'); G.boss = G.bears[G.bears.length - 1]; G.boss.slamT = 4; G.boss.slam = 0; emit('boss');
+  addFoe({ x: 0, z: -24 }, true, stage().boss.kind); G.boss = G.bears[G.bears.length - 1]; G.boss.slamT = 4; G.boss.rockT = 3; G.boss.slam = 0; emit('boss');
 }
 function addFoe(home, raid, kind = stage().foe) {
   G.bears.push({ kind, raid, home, x: home.x, z: home.z, tx: home.x, tz: home.z, hp: CFG[kind].hp, dir: 0, wait: 1, atk: 0, eat: 0, dead: 0, hit: 0, walk: 0 });
 }
 function hire(id) {
   const job = id.replace(/\d$/, '');
-  if (!['lumber', 'hunter', 'fisher', 'server'].includes(job)) return;
+  if (!['lumber', 'hunter', 'fisher', 'miner', 'server'].includes(job)) return;
   const p = PADS.find(q => q.id === id);
   G.workers.push({ job, x: p.x, z: p.z, dir: 0, bag: newBag(), swingT: 0, swing: 0, walk: 0, act: 0, target: null });
 }
@@ -96,6 +99,7 @@ function collide(e, rad, slip) {
   };
   for (const o of G.solid) push(o, o.r);
   for (const t of G.trees) if (!t.dead) push(t, 0.4);
+  if (stage().node === 'ore') for (const t of G.holes) if (!t.dead) push(t, 0.65);
   e.x = clamp(e.x, CFG.world.minX, CFG.world.maxX); e.z = clamp(e.z, CFG.world.minZ, CFG.world.maxZ);
 }
 function turn(e, a, dt) {
@@ -137,10 +141,10 @@ function drop(type, n, at) {
 function hitNode(t, dmg, who) { // 木と釣り穴
   const type = t.type, wood = type === 'log';
   const n = Math.min(dmg, t.hp);
-  t.hp -= n; t.shake = 0.3; emit(wood ? 'chop' : 'splash', t.x, t.z);
+  t.hp -= n; t.shake = 0.3; emit({ log: 'chop', fish: 'splash', ore: 'mine' }[type], t.x, t.z);
   if (who === G.player) for (let i = 0; i < n; i++) roomFor(type) ? give(type, t) : drop(type, 1, t);
   else who.bag[type] += n;
-  if (t.hp <= 0) { t.dead = (wood ? CFG.tree : CFG.hole).respawn * rand(0.8, 1.3); t.fall = 0; if (wood) emit('fell', t.x, t.z); }
+  if (t.hp <= 0) { t.dead = CFG[NODE[type]].respawn * rand(0.8, 1.3); t.fall = 0; if (wood) emit('fell', t.x, t.z); }
 }
 function hitAnimal(a, dmg, who) {
   if (who === G.player) a.mine = true;
@@ -150,7 +154,7 @@ function hitAnimal(a, dmg, who) {
   const c = CFG[a.kind];
   a.dead = c.respawn; emit('kill', a.x, a.z, a.kind);
   if (a.kind !== 'deer') G.kills++;
-  if (a.kind === 'boss' && !G.won) { G.boss = null; G.won = true; emit('win'); }
+  if (a === G.boss && !G.won) { G.boss = null; G.hazards = []; G.won = true; emit('win'); }
   if (who.job === 'hunter' && !a.mine) who.bag.raw += c.meat; else drop('raw', c.meat, a);
 }
 
@@ -174,7 +178,7 @@ function updatePlayer(dt) {
   // 近くの獲物・木を自動で攻撃(動物を優先)
   p.swingT -= dt; p.swing = Math.max(0, p.swing - dt / 0.3);
   const lv = levelOf('axe1', 'axe2'), inR = r => o => !o.dead && dist(o, p) < C.reach + r;
-  let ts = [...G.bears.filter((o => inR(o.kind === 'boss' ? 1.9 : 0.7)(o))), ...G.deer.filter(inR(0.3))];
+  let ts = [...G.bears.filter((o => inR(o === G.boss ? 1.9 : 0.7)(o))), ...G.deer.filter(inR(0.3))];
   if (!ts.length) ts = [...G.trees, ...G.holes].filter(o => roomFor(o.type) && inR(0)(o));
   ts.sort((a, b) => dist(a, p) - dist(b, p));
   if (ts.length) turn(p, Math.atan2(ts[0].x - p.x, ts[0].z - p.z), dt);
@@ -186,7 +190,7 @@ function updatePlayer(dt) {
 
   // 体温
   if (p.hp > 0 && isWarm(p)) p.hp = Math.min(100, p.hp + CFG.cold.heal * dt);
-  else p.hp -= CFG.cold.drain * (G.bliz.on ? CFG.cold.blizzard : 1) * dt;
+  else p.hp -= CFG.cold.drain * (G.bliz.on && !stage().weather.erupt ? CFG.cold.blizzard : 1) * (has('coat') ? CFG.coat.cold : 1) * dt;
   if (p.hp <= 0) { p.hp = 0; p.frozen = 2.6; p.swing = 0; emit('freeze', p.x, p.z); return; }
 
   // 設備とのやりとり
@@ -260,11 +264,11 @@ function updateWorker(w, dt) {
   const face = o => turn(w, Math.atan2(o.x - w.x, o.z - w.z), dt);
   const strike = fn => { face(w.target); if (w.swingT <= 0) { w.swingT = 0.6; w.swing = 1; fn(); } };
   if (w.job === 'server') {
-    const load = w.bag.cooked + w.bag.soup;
+    const total = () => SELL.reduce((n, t) => n + w.bag[t], 0), load = total();
     if (load > 0 && (w.deliver || load >= 10)) {
       w.deliver = true;
       if (go(COUNTER, COUNTER.r + 0.9) && w.act <= 0) { w.act = 0.09; for (const t of SELL) if (w.bag[t] > 0 && addCounter(w, t)) { w.bag[t]--; break; } }
-      if (!(w.bag.cooked + w.bag.soup)) w.deliver = false;
+      if (!total()) w.deliver = false;
       return;
     }
     // 売り場に少ない品を優先して運ぶ
@@ -277,7 +281,7 @@ function updateWorker(w, dt) {
     }
     return;
   }
-  const J = { lumber: ['log', 8, G.trees], hunter: ['raw', 6, G.deer], fisher: ['fish', 6, G.holes] }[w.job];
+  const J = { lumber: ['log', 8, G.trees], hunter: ['raw', 6, G.deer], fisher: ['fish', 6, G.holes], miner: ['ore', 6, G.holes] }[w.job];
   const [item, full, list] = J, animal = w.job === 'hunter';
   if (w.bag[item] >= full) w.deliver = true;
   if (w.deliver) {
@@ -293,8 +297,23 @@ function updateWorker(w, dt) {
   if (w.target && go(w.target, animal ? 1.5 : 1.1, animal ? 4.4 : 3.6)) strike(() => animal ? hitAnimal(w.target, 1, w) : hitNode(w.target, 1, w));
 }
 
+/* ---- 落下物:予告の円が出て、時間が来たら当たる ---- */
+function addHazard(x, z, r, delay, dmg, type, from) { G.hazards.push({ x, z, r, t: delay, delay, dmg, type, from }); }
+function updateHazards(dt) {
+  const p = G.player;
+  if (G.bliz.on && stage().weather.erupt && !G.boss && (G.rockT -= dt) <= 0) {
+    const C = CFG.erupt, aim = Math.random() < 0.5, s = aim ? 1.5 : 9; G.rockT = C.every;
+    addHazard(p.x + rand(-s, s), p.z + rand(-s, s), C.r, C.delay, C.dmg, 'rock');
+  }
+  for (const h of G.hazards) if ((h.t -= dt) <= 0) {
+    emit('impact', h.x, h.z, h.type);
+    if (!p.frozen && dist(h, p) < h.r) hurt(h.dmg);
+  }
+  G.hazards = G.hazards.filter(h => h.t > 0);
+}
+
 /* ---- 動物 ---- */
-function hurt(n) { const p = G.player; p.hp -= n; emit('hurt', p.x, p.z, n); }
+function hurt(n) { const p = G.player; if (has('coat')) n = Math.round(n * CFG.coat.dmg); p.hp -= n; emit('hurt', p.x, p.z, n); }
 function wander(a, dt, r, sp) {
   a.wait -= dt;
   if (a.wait <= 0) { a.wait = rand(2, 5); a.tx = a.home.x + rand(-r, r); a.tz = a.home.z + rand(-r, r); }
@@ -310,7 +329,7 @@ function updateDeer(d, dt) {
   if (d.flee > 0) { d.flee -= dt; d.moving = true; walkTo(d, d.x + d.fx, d.z + d.fz, 2.6, dt); } else wander(d, dt, 3, 1.1);
 }
 function updateBear(b, dt) {
-  if (b.kind === 'boss') return updateBoss(b, dt);
+  if (stage().boss && b.kind === stage().boss.kind) return updateBoss(b, dt);
   const p = G.player, C = CFG[b.kind];
   if (b.dead) { if (b.raid) b.gone = (b.dead -= dt) < C.respawn - 1; else respawn(b, C, dt); return; }
   b.hit = Math.max(0, b.hit - dt); b.atk -= dt; b.swing = Math.max(0, (b.swing || 0) - dt / 0.3);
@@ -319,8 +338,11 @@ function updateBear(b, dt) {
     if (walkTo(b, b.home.x, b.home.z, C.speed, dt, 1)) b.gone = true;
     return;
   }
-  const d = dist(b, p), chase = !p.frozen && d < (b.raid ? 3.5 : C.aggro) && (b.raid || (!isWarm(p) && dist(b, b.home) < 13));
-  if (chase) {
+  const d = dist(b, p), chase = !p.frozen && d < (b.raid ? (C.range || 2.5) + 1 : C.aggro) && (b.raid || (!isWarm(p) && dist(b, b.home) < 13));
+  if (chase && C.range) { // 離れて雪玉を投げる
+    b.moving = !walkTo(b, p.x, p.z, C.speed, dt, C.range); turn(b, Math.atan2(p.x - b.x, p.z - b.z), dt);
+    if (d < C.range + 1 && b.atk <= 0) { b.atk = C.every; b.swing = 1; addHazard(p.x + p.sx * 0.35, p.z + p.sz * 0.35, C.r, C.delay, C.dmg, 'snow', { x: b.x, z: b.z }); emit('throw', b.x, b.z); }
+  } else if (chase) {
     b.moving = !walkTo(b, p.x, p.z, C.speed, dt, 1.4);
     if (d < 1.9 && b.atk <= 0) {
       b.atk = 1.2; b.swing = 1; hurt(C.dmg);
@@ -336,7 +358,7 @@ function updateBear(b, dt) {
 }
 
 function updateBoss(b, dt) {
-  const p = G.player, C = CFG.boss;
+  const p = G.player, C = CFG[b.kind];
   if (b.dead) { b.gone = (b.dead -= dt) < C.respawn - 0.6; return; }
   b.hit = Math.max(0, b.hit - dt); b.atk -= dt; b.slamT -= dt; b.swing = Math.max(0, b.swing - dt / 0.3 || 0); b.moving = false;
   if (b.slam > 0) { // 予告の円が出ている間に離れれば当たらない
@@ -344,6 +366,10 @@ function updateBoss(b, dt) {
     b.slam = 0; b.swing = 1; emit('slam', b.x, b.z);
     if (!p.frozen && dist(b, p) < C.slamR) { hurt(C.slam); }
     return;
+  }
+  if (C.rockEvery && !p.frozen && (b.rockT -= dt) <= 0) { // 岩投げ。体力が半分を切ると数が増える
+    b.rockT = C.rockEvery; b.swing = 1; emit('throw', b.x, b.z);
+    for (let i = 0, n = b.hp < C.hp / 2 ? 5 : 3; i < n; i++) addHazard(p.x + (i ? rand(-4.5, 4.5) : 0), p.z + (i ? rand(-4.5, 4.5) : 0), C.rockR, C.rockWait + i * 0.12, C.rockDmg, 'rock', { x: b.x, z: b.z });
   }
   const t = p.frozen > 0 ? COUNTER : p, d = dist(b, p);
   b.moving = !walkTo(b, t.x, t.z, C.speed, dt, 2.3);
@@ -360,8 +386,8 @@ function updateCustomers(dt) {
   if (G.custT <= 0 && G.everLit && q.length < CFG.customer.max) {
     G.custT = has('hut') ? CFG.customer.everyHut : CFG.customer.every;
     const early = G.earned < 60;
-    const soup = activeGrills().some(g => g.out === 'soup') && Math.random() < 0.5;
-    G.customers.push({ type: soup ? 'soup' : 'cooked', x: COUNTER.x + rand(-1, 1), z: 23, dir: Math.PI, want: early ? 1 + (Math.random() < 0.4) : 1 + (Math.random() * 3 | 0), got: 0, warm: 0, walk: 0, look: Math.random() * 6 | 0, done: false });
+    const menu = activeGrills().map(g => g.out);
+    G.customers.push({ type: menu[Math.random() * menu.length | 0], x: COUNTER.x + rand(-1, 1), z: 23, dir: Math.PI, want: early ? 1 + (Math.random() < 0.4) : 1 + (Math.random() * 3 | 0), got: 0, warm: 0, walk: 0, look: Math.random() * 6 | 0, done: false });
   }
   G.sellT -= dt;
   G.customers.filter(c => !c.done).forEach((c, i) => {
@@ -373,7 +399,7 @@ function updateCustomers(dt) {
       G.sellT = 0.2; G.stock[c.type]--; c.got++;
       fly(c.type, { x: COUNTER.x, z: COUNTER.z, y: 1.3 }, c, null, 0.2);
       if (c.got >= c.want) {
-        const pay = Math.round(c.want * stage().price[fireLv()] * (c.type === 'soup' ? CFG.soupPrice : 1));
+        const pay = Math.round(c.want * stage().price[fireLv()] * CFG.foodPrice[c.type]);
         c.done = true; c.out = c.x + 2.6;
         fly('cash', c, { x: CASH.x, z: CASH.z, y: 0.3 }, () => { G.cash += pay; }, 0.35);
         G.earned += pay; emit('sell', c.x, c.z, pay);
@@ -413,7 +439,7 @@ function updateTowers(dt) {
 function update(dt) {
   G.time += dt; G.solid = solids();
   if (G.fuel > 0) {
-    G.fuel = Math.max(0, G.fuel - CFG.fire.burn[fireLv()] * (G.bliz.on ? 1.7 : 1) * dt);
+    G.fuel = Math.max(0, G.fuel - CFG.fire.burn[fireLv()] * (G.bliz.on ? (stage().weather.erupt ? 1.2 : 1.7) : 1) * dt);
     if (G.fuel === 0) emit('out');
   }
   G.radius += (warmRadius() - G.radius) * Math.min(1, dt * 3);
@@ -421,7 +447,7 @@ function update(dt) {
   for (const w of G.workers) updateWorker(w, dt);
   for (const t of [...G.trees, ...G.holes]) {
     t.shake = Math.max(0, t.shake - dt); t.grow = Math.min(1, t.grow + dt * 1.5);
-    if (t.dead) { t.fall += dt; if ((t.dead -= dt) <= 0) { t.dead = 0; t.hp = (t.type === 'log' ? CFG.tree : CFG.hole).hp; t.grow = 0; } }
+    if (t.dead) { t.fall += dt; if ((t.dead -= dt) <= 0) { t.dead = 0; t.hp = CFG[NODE[t.type]].hp; t.grow = 0; } }
   }
   for (const d of G.deer) updateDeer(d, dt);
   for (const b of G.bears) updateBear(b, dt);
@@ -429,7 +455,7 @@ function update(dt) {
   for (const g of activeGrills()) {
     if (g.raw > 0 && lit() && g.cooked < CFG.grill.cap) { if ((g.t += dt) >= CFG.grill.time) { g.t = 0; g.raw--; g.cooked++; emit('cooked', g.x, g.z); } }
   }
-  updateCustomers(dt); updateWeather(dt); updateTowers(dt);
+  updateCustomers(dt); updateWeather(dt); updateTowers(dt); updateHazards(dt);
   for (const f of G.flyers) if ((f.t += dt / f.dur) >= 1 && f.done) f.done();
   G.flyers = G.flyers.filter(f => f.t < 1);
   const p = G.player;
@@ -443,14 +469,16 @@ function update(dt) {
 }
 
 /* ---- 次にやることの案内 ---- */
-const FOOD = { raw: ['生肉', '鹿を狩って肉を集めよう'], fish: ['魚', '湖の穴で魚を釣ろう'], cooked: ['焼けた肉'], soup: ['スープ'] };
+const FOOD = { raw: ['生肉', '鹿を狩って肉を集めよう'], fish: ['魚', '湖の穴で魚を釣ろう'], cooked: ['焼けた肉'], soup: ['スープ'],
+  ore: ['鉱石', '岩場で鉱石を掘ろう'], tool: ['道具'] };
+const COOK = { raw: ['グリル', '生肉をグリルで焼こう'], fish: ['鍋', '魚を鍋で煮よう'], ore: ['鍛冶場', '鉱石を鍛冶場で打とう'] };
 function guide() {
   const p = G.player, b = p.bag, at = (o, text) => ({ x: o.x, z: o.z, text, o });
   const max = CFG.fire.max[fireLv()], cap = capacity(), gs = activeGrills();
   const tree = nearest(G.trees, p, t => t.z > -20);
-  const place = g => at(g, b[g.in] >= cap ? `${FOOD[g.in][0]}がいっぱい! ${g.in === 'fish' ? '鍋' : 'グリル'}に置こう` : g.in === 'fish' ? '魚を鍋で煮よう' : '生肉をグリルで焼こう');
+  const place = g => at(g, b[g.in] >= cap ? `${FOOD[g.in][0]}がいっぱい! ${COOK[g.in][0]}に置こう` : COOK[g.in][1]);
   if (!G.everLit) return b.log >= 5 || (b.log && dist(p, FURNACE) < 4) ? at(FURNACE, '焚き火に薪をくべよう') : at(tree, '木に近づいて薪を集めよう');
-  if (G.boss) return at(G.boss, G.boss.slam > 0 ? '赤い円から離れろ!' : '氷牙の大熊を倒そう!');
+  if (G.boss) return at(G.boss, G.boss.slam > 0 ? '赤い円から離れろ!' : stage().boss.name + 'を倒そう!');
   if (p.hp < 30 && lit() && !isWarm(p)) return at(FURNACE, '凍えそう! 焚き火で温まろう');
   if (G.fuel < max * 0.25) return b.log >= Math.min(8, cap) || (b.log && dist(p, FURNACE) < 4) ? at(FURNACE, '火が弱い! 薪をくべよう') : at(tree, '火が弱い! 薪を集めよう');
   const pad = openPads().sort((x, y) => (x.cost - (G.paid[x.id] || 0)) - (y.cost - (G.paid[y.id] || 0)))[0];
@@ -465,12 +493,12 @@ function guide() {
   if (!has('server1')) {
     const ready = gs.slice().sort((x, y) => y.cooked - x.cooked)[0];
     if (ready.cooked >= 3 && G.stock[ready.out] < 15) return at(ready, `${FOOD[ready.out][0]}を受け取ろう`);
-    if (ready.raw + ready.cooked > 0 && !b[ready.in] && dist(p, ready) < 4) return at(ready, '料理ができるのを待とう');
+    if (ready.raw + ready.cooked > 0 && !b[ready.in] && dist(p, ready) < 4) return at(ready, 'できあがりを待とう');
   }
   // 在庫の少ない食材を集めに行く。集めかけの食材があれば続ける
   const amount = g => g.raw + g.cooked + G.stock[g.out] - b[g.in] * 5;
   const need = gs.slice().sort((x, y) => amount(x) - amount(y))[0];
-  const src = need.in === 'fish' ? nearest(G.holes, p) : nearest(G.deer, p);
+  const src = need.in === 'raw' ? nearest(G.deer, p) : nearest(G.holes, p);
   return at(src || tree, src ? FOOD[need.in][1] : '薪を集めよう');
 }
 if (typeof module !== 'undefined') module.exports = {};

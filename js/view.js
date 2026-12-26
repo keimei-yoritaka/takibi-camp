@@ -6,7 +6,7 @@ const K = {
   stone: hex('#7f8896'), dark: hex('#3b3f4c'), iron: hex('#565d6c'), skin: hex('#ffd0a8'), red: hex('#e2483d'), fur: hex('#fff3e2'), pants: hex('#38507a'),
   boot: hex('#5a3a28'), raw: hex('#f0686c'), fat: hex('#ffd9d6'), cooked: hex('#a3562a'), glaze: hex('#c97a35'), cash: hex('#54b863'), cash2: hex('#dff5d2'),
   deer: hex('#b67c4c'), belly: hex('#f0dcc0'), antler: hex('#ead9bd'), bear: hex('#f4f1ea'), bear2: hex('#d9d3c8'), ice: hex('#9fdcff'),
-  fire: hex('#ff7a1c'), fire2: hex('#ffc936'), white: [1, 1, 1], orange: hex('#ff9d2e'), black: hex('#22242c'), blue: hex('#2f7fd6'), fish: hex('#5b9fd8'), fish2: hex('#dff0fb'), broth: hex('#f0a04a'), deep: hex('#123a5e'), wolf: hex('#7d8799'), wolf2: hex('#dfe4ec'), green: hex('#4c9a5b'), violet: hex('#8a63c9'),
+  fire: hex('#ff7a1c'), fire2: hex('#ffc936'), white: [1, 1, 1], orange: hex('#ff9d2e'), black: hex('#22242c'), blue: hex('#2f7fd6'), fish: hex('#5b9fd8'), rock: hex('#6d6470'), rock2: hex('#8b8290'), ore: hex('#ff9a3d'), steel: hex('#cfd8e6'), pool: hex('#5fd6cf'), yeti: hex('#e9f2ff'), yeti2: hex('#8fb2dc'), magma: hex('#4a3a40'), fish2: hex('#dff0fb'), broth: hex('#f0a04a'), deep: hex('#123a5e'), wolf: hex('#7d8799'), wolf2: hex('#dfe4ec'), green: hex('#4c9a5b'), violet: hex('#8a63c9'),
 };
 const COATS = ['#4f8fd0', '#d98a3a', '#7b6bc4', '#4fa58c', '#c75b7a', '#8c8f5a'].map(hex);
 const View = { t: 0, parts: [], texts: [], flakes: [], cam: { x: 0, y: 0, z: 3 }, shake: 0, storm: 0, top: 0, pop: {} };
@@ -25,6 +25,8 @@ function item(type, x, y, z, ry = 0, s = 1) { // 現在の at() からの相対�
   if (type === 'log') { part('cyl', x, y, z, .24 * s, .8 * s, .24 * s, K.wood, 0, 0, ry, 1.5708); part('cyl', x, y, z, .17 * s, .82 * s, .17 * s, K.cut, .1, 0, ry, 1.5708); }
   else if (type === 'cash') { part('box', x, y, z, .58 * s, .12 * s, .34 * s, K.cash, .15, 0, ry); part('box', x, y, z, .16 * s, .13 * s, .35 * s, K.cash2, .2, 0, ry); }
   else if (type === 'fish') { part('sph', x, y, z, .74 * s, .24 * s, .34 * s, K.fish, .1, 0, ry); part('sph', x, y - .03 * s, z, .62 * s, .22 * s, .28 * s, K.fish2, .1, 0, ry); part('cone', x - Math.cos(ry) * .42 * s, y, z + Math.sin(ry) * .42 * s, .34 * s, .3 * s, .08 * s, K.fish, .1, 0, ry, -1.5708); }
+  else if (type === 'ore') { part('sph', x, y, z, .56 * s, .34 * s, .46 * s, K.rock, .08, 0, ry); part('box', x + .08 * s, y + .06 * s, z, .2 * s, .24 * s, .2 * s, K.ore, .7, .6, ry); part('box', x - .12 * s, y + .04 * s, z + .1 * s, .14 * s, .18 * s, .14 * s, K.ore, .7, .3, ry); }
+  else if (type === 'tool') { part('cyl', x, y, z, .1 * s, .72 * s, .1 * s, K.bark, .1, 0, ry, 1.5708); part('box', x + Math.cos(ry) * .28 * s, y, z - Math.sin(ry) * .28 * s, .22 * s, .22 * s, .46 * s, K.steel, .2, 0, ry); }
   else if (type === 'soup') { part('cyl', x, y, z, .56 * s, .22 * s, .56 * s, K.bark, .05); part('cyl', x, y + .1 * s, z, .46 * s, .06 * s, .46 * s, K.broth, .3); part('box', x + .08 * s, y + .13 * s, z, .14 * s, .05 * s, .12 * s, K.fish2, .3); }
   else if (type === 'arrow') part('box', x, y, z, .1, .1, .9, K.wood, .2, 0, ry);
   else {
@@ -114,6 +116,7 @@ function furnace() {
 }
 function grill(g) {
   if (g.in === 'fish') return pot(g);
+  if (g.in === 'ore') return forge(g);
   const pop = View.pop[g.id] || 0; at(g.x, 0, g.z, 0, 1 + pop * .3);
   for (const [x, z] of [[-.6, -.4], [.6, -.4], [-.6, .4], [.6, .4]]) part('cyl', x, .3, z, .13, .6, .13, K.iron);
   part('box', 0, .62, 0, 1.6, .3, 1.15, K.dark); const hot = lit() && g.raw > 0;
@@ -130,7 +133,8 @@ function counter() {
   for (let k = -2; k <= 2; k++) part('box', k * .5, .45, .51, .05, .8, .03, K.bark);
   for (const x of [-1.25, 1.25]) part('cyl', x, 1.5, -.7, .12, 3, .12, K.bark);
   for (let k = 0; k < 6; k++) part('box', -1.25 + k * .5, 2.95, -.75, .5, .1, 1.1, k % 2 ? K.fur : K.red, 0, .35);
-  if (G.stage) for (let k = 0; k < 8; k++) { if (k < G.stock.cooked) item('cooked', -.95 + (k % 2) * .5, 1.12 + (k >> 1) * .24, 0, 1.2, .85); if (k < G.stock.soup) item('soup', .4 + (k % 2) * .55, 1.12 + (k >> 1) * .24, 0, 0, .9); }
+  const other = stage().stations[1].out;
+  if (G.stage) for (let k = 0; k < 8; k++) { if (k < G.stock.cooked) item('cooked', -.95 + (k % 2) * .5, 1.12 + (k >> 1) * .24, 0, 1.2, .85); if (k < G.stock[other]) item(other, .4 + (k % 2) * .55, 1.12 + (k >> 1) * .24, 0, 0, .9); }
   else for (let k = 0; k < Math.min(16, G.stock.cooked); k++) item('cooked', -.85 + (k % 4) * .57, 1.12 + (k >> 2) * .24, 0, 1.2, .85);
   at(CASH.x, 0, CASH.z); part('box', 0, .05, 0, 1.5, .1, 1.3, K.bark);
   const n = Math.min(72, Math.ceil(G.cash / 5));
@@ -146,7 +150,65 @@ function pot(g) {
   at(g.x, 0, g.z); part('box', 1.35, .32, 0, .75, .64, 1, K.wood); part('box', 1.35, .66, 0, .85, .06, 1.1, K.cut);
   for (let k = 0; k < Math.min(12, g.cooked); k++) item('soup', 1.35, .82 + (k >> 1) * .24, k % 2 ? .26 : -.26, 0, .85);
 }
+function forge(g) {
+  const hot = lit() && g.raw > 0, e = hot ? .8 + Math.sin(View.t * 9) * .15 : 0; at(g.x, 0, g.z, 0, 1 + (View.pop[g.id] || 0) * .3);
+  part('box', -.35, .65, -.25, 1.2, 1.3, 1, K.rock); part('box', -.35, 1.4, -.25, 1, .3, .8, K.rock2); part('cyl', -.35, 1.95, -.3, .44, 1, .44, K.rock); // 炉
+  part('box', -.35, .55, .27, .66, .56, .06, hot ? K.fire2 : K.black, e);
+  part('box', .5, .25, .35, .34, .5, .3, K.dark); part('box', .5, .58, .35, .74, .2, .36, K.iron); // 金床
+  if (hot) { part('box', .5, .71, .35, .4, .07, .14, K.fire, 1); if (Math.random() < .2) burst(g.x + .5, .8, g.z + .35, K.fire2, 3, 1.4, .08, 1, 2.5); }
+  for (let k = 0; k < Math.min(5, g.raw); k++) item('ore', -.95 + (k % 2) * .4, .2 + (k >> 1) * .26, .62, k, .8);
+  part('box', 1.35, .32, 0, .75, .64, 1, K.wood); part('box', 1.35, .66, 0, .85, .06, 1.1, K.cut);
+  for (let k = 0; k < Math.min(12, g.cooked); k++) item('tool', 1.35, .82 + (k >> 1) * .22, k % 2 ? .25 : -.25, 0, .9);
+}
+function oreNode(h) {
+  const j = h.shake > 0 ? Math.sin(h.shake * 50) * .06 : 0; at(h.x + j, 0, h.z, h.x * 3);
+  if (h.dead) { for (let i = 0; i < 4; i++) part('sph', Math.cos(i * 1.7) * .45, .1, Math.sin(i * 1.7) * .4, .4, .26, .36, K.rock); return; }
+  at(h.x + j, 0, h.z, h.x * 3, .3 + .7 * h.grow);
+  part('sph', 0, .5, 0, 1.7, 1.5, 1.5, K.rock); part('sph', .55, .3, .3, .9, .8, .9, K.rock2); part('sph', -.5, .25, .4, .8, .7, .8, K.rock); part('sph', -.1, 1.12, -.1, .9, .35, .8, K.snow);
+  for (const [x, y, z, a] of [[.35, 1, .5, .4], [-.45, .8, .6, -.5], [.75, .75, .1, .9], [-.75, .7, -.1, -.8], [.05, .65, .82, .1]]) part('cone', x, y, z, .26, .6, .26, K.ore, .65, .5, 0, -a);
+}
+function spring(s) {
+  at(s.x, 0, s.z); part('cyl', 0, .02, 0, s.r * 2, .06, s.r * 2, hex('#a08c84'), .1); part('cyl', 0, .05, 0, s.r * 1.62, .06, s.r * 1.62, K.pool, .45 + Math.sin(View.t * 2) * .05);
+  for (let i = 0; i < 11; i++) { const a = i * .571; part('sph', Math.cos(a) * s.r * .92, .14, Math.sin(a) * s.r * .92, .62, .42, .55, i % 3 ? K.rock2 : K.rock); }
+  if (Math.random() < .25) View.parts.push({ x: s.x + rand(-1.5, 1.5), y: .3, z: s.z + rand(-1.5, 1.5), vx: .2, vy: 1.1, vz: 0, life: 1, k: .55, col: K.snow, size: .24, e: .6, g: -.2 });
+}
+function volcano() {
+  at(0, 0, -47); part('cone', 0, 9, 0, 40, 20, 26, K.magma); part('cone', 0, 15.6, 0, 15, 7.6, 9.8, K.snow); part('cyl', 0, 17.6, 0, 6, 2.4, 4.4, K.magma); part('cyl', 0, 18.9, 0, 4.8, .3, 3.4, K.fire, 1);
+  for (const [x, a] of [[-3, .35], [2.6, -.3]]) part('box', x, 11, 7.4, .9, 11, .5, K.fire, .9, -.55, 0, a);
+}
+function yeti(b) {
+  if (b.dead) return;
+  const sw = b.moving ? Math.sin(b.walk * 2.6) * .6 : 0, c = b.hit > 0 ? K.red : K.yeti, e = b.hit > 0 ? .5 : .06, th = (b.swing || 0) * -2.6;
+  at(b.x, 0, b.z, b.dir, 1.25);
+  for (const s of [-1, 1]) { part('cyl', s * .3, .55, 0, .42, .6, .46, c, e, sw * s, 0, 0, -.24); part('cyl', s * .72, 1.55, .05, .36, 1.05, .38, c, e, s > 0 && th ? th : -sw * s, 0, s * .18, -.42); part('sph', s * .72, 1.55, .05, .42, .36, .42, K.yeti2, 0, s > 0 && th ? th : -sw * s, 0, s * .18, -1); }
+  part('sph', 0, 1.25, 0, 1.4, 1.5, 1.1, c, e); part('sph', 0, 1.15, .28, .9, 1, .7, K.yeti2); part('sph', 0, 2.05, .12, .92, .85, .82, c, e); part('sph', 0, 2, .42, .62, .5, .36, K.yeti2);
+  for (const s of [-1, 1]) { part('cone', s * .42, 2.42, .05, .18, .5, .18, K.antler, 0, 0, 0, -s * .6); part('sph', s * .15, 2.1, .6, .1, .12, .06, K.black); part('cone', s * .12, 1.83, .6, .08, .16, .06, K.white, .3, 3.1416); }
+}
+function golem(b) {
+  if (b.dead) return;
+  const C = CFG.golem, rage = b.hp < C.hp / 2, sw = b.moving ? Math.sin(b.walk * 1.8) * .45 : 0, c = b.hit > 0 ? K.white : K.magma, e = b.hit > 0 ? .5 : 0, g = (rage ? .95 : .75) + Math.sin(View.t * 5) * .05, up = b.slam > 0 ? -2.7 : -(b.swing || 0) * 2.4;
+  slamRing(b, C); at(b.x, b.moving ? Math.abs(sw) * .2 : 0, b.z, b.dir, 1.9);
+  for (const s of [-1, 1]) {
+    part('box', s * .42, .75, 0, .52, .75, .6, c, e, sw * s, 0, 0, -.35); part('sph', s * .42, .75, .05, .36, .24, .72, K.fire, g, sw * s, 0, 0, -.05);
+    part('box', s * 1.05, 2, 0, .5, 1, .56, c, e, up || -sw * s, 0, s * .12, -.4); part('sph', s * 1.05, 2, 0, .86, .8, .86, c, e, up || -sw * s, 0, s * .12, -1.15); part('sph', s * 1.05, 2, 0, .56, .26, .6, K.fire, g, up || -sw * s, 0, s * .12, -.8);
+    part('sph', s * .98, 2.15, 0, .8, .7, .8, c, e); part('sph', s * .16, 2.5, .44, .16, .12, .1, K.fire2, 1);
+  }
+  part('box', 0, 1.62, 0, 1.5, 1.35, 1, c, e); part('box', 0, 1.62, .5, .16, 1.1, .06, K.fire, g, 0, 0, .35); part('box', .22, 1.7, .5, .12, .8, .06, K.fire2, g, 0, 0, -.7); part('box', -.32, 1.5, .5, .1, .7, .06, K.fire, g, 0, 0, -.5);
+  part('box', 0, 2.5, .1, .76, .56, .66, c, e); part('cone', 0, 3, 0, .6, .7 + Math.sin(View.t * 11) * .12, .6, K.fire, 1); part('cone', 0, 2.95, 0, .34, .5, .34, K.fire2, 1);
+}
+function slamRing(b, C) { // 叩きつけの予告
+  if (!(b.slam > 0)) return; const k = 1 - b.slam / C.slamWait; at(b.x, 0, b.z);
+  part('cyl', 0, .05, 0, C.slamR * 2, .06, C.slamR * 2, hex('#ff8a80'), .7); part('cyl', 0, .07, 0, C.slamR * 2 * k, .06, C.slamR * 2 * k, K.red, .9);
+}
+function hazard(h) {
+  const k = 1 - h.t / h.delay, rock = h.type === 'rock'; at(h.x, 0, h.z);
+  part('cyl', 0, .09, 0, h.r * 2, .05, h.r * 2, rock ? hex('#ff8a80') : hex('#a8d4ff'), .8); part('cyl', 0, .11, 0, h.r * 2 * k, .05, h.r * 2 * k, rock ? K.red : K.blue, .95);
+  const f = h.from; // 投げた物は弧を描き、噴火の岩は真上から落ちる
+  if (f) at(f.x + (h.x - f.x) * k, 2.6 * (1 - k) + Math.sin(k * 3.14) * 3.5 + .3, f.z + (h.z - f.z) * k, k * 9, 1, k * 7); else at(h.x, (1 - k) * (1 - k * .3) * 20 + .4, h.z - (1 - k) * 5, k * 9, 1, k * 7);
+  if (rock) { part('sph', 0, 0, 0, 1.2, 1.1, 1.1, K.magma); part('box', .1, .1, .1, .8, .5, .8, K.fire, .95); } else part('sph', 0, 0, 0, .75, .75, .75, K.snow, .3);
+}
 function hole(h) {
+  if (h.type === 'ore') return oreNode(h);
   const j = h.shake > 0 ? h.shake * .4 : 0; at(h.x, 0, h.z);
   part('cyl', 0, .03, 0, 1.75, .08, 1.75, K.snow, .1); part('cyl', 0, .05, 0, 1.35 + j, .08, 1.35 + j, h.dead ? K.ice : K.deep, .15);
   if (!h.dead) for (let i = 0; i < 2; i++) { const a = View.t * (1 + i * .3) + i * 3 + h.x; part('sph', Math.cos(a) * .32, .09, Math.sin(a) * .32, .16, .05, .46, K.fish, .1, 0, -a); }
@@ -163,10 +225,7 @@ function wolf(b) {
 function boss(b) {
   if (b.dead) return;
   const C = CFG.boss;
-  if (b.slam > 0) { // 攻撃範囲の予告
-    const k = 1 - b.slam / C.slamWait; at(b.x, 0, b.z);
-    part('cyl', 0, .05, 0, C.slamR * 2, .06, C.slamR * 2, hex('#ff8a80'), .7); part('cyl', 0, .07, 0, C.slamR * 2 * k, .06, C.slamR * 2 * k, K.red, .9);
-  }
+  slamRing(b, C);
   bear({ ...b, raid: true, swing: b.slam > 0 ? 1.5 : b.swing }, 2.5);
   for (let i = 0; i < 5; i++) part('cone', 0, 1.62 - i * .05, .5 - i * .36, .3, .8 - i * .06, .3, K.ice, .45, -.35);
   for (const s of [-1, 1]) { part('cone', s * .5, 1.5, .1, .26, .7, .26, K.ice, .45, 0, 0, -s * .6); part('cone', s * .12, .95, 1.5, .08, .3, .08, K.white, .4, 3.1416); }
@@ -193,7 +252,9 @@ function drawWorld(dt) {
   for (const t of G.trees) if (near(t)) tree(t);
   for (const d of G.deer) if (near(d)) deer(d);
   for (const h of G.holes) if (near(h)) hole(h);
-  for (const b of G.bears) if (near(b, 3)) ({ bear, wolf, boss })[b.kind](b);
+  for (const b of G.bears) if (near(b, 3)) ({ bear, wolf, boss, yeti, golem })[b.kind](b);
+  stage().springs.forEach(s => near(s, 2) && spring(s)); G.hazards.forEach(hazard);
+  if (stage().lava && f.z < -8) volcano();
   furnace(); activeGrills().forEach(grill); counter();
   if (has('hut')) hut(View.pop.hut || 0);
   activeTowers().forEach(tower);
@@ -207,8 +268,8 @@ function drawWorld(dt) {
   backpack(p);
   if (p.frozen > 0) { at(p.x, 0, p.z, .4); for (let i = 0; i < 6; i++) part('box', Math.cos(i) * .5, .35, Math.sin(i) * .5, .5, .8 + i % 3 * .3, .5, K.ice, .3, .2, i); }
   for (const w of G.workers) {
-    person(w, { coat: { lumber: K.green, hunter: K.orange, server: K.white, fisher: K.blue }[w.job], pants: K.pants, skin: K.skin, tool: w.job !== 'server', blade: K.stone, hold: w.job === 'server' && w.bag.cooked + w.bag.soup > 0 });
-    if (w.job === 'server') for (let i = 0; i < w.bag.cooked + w.bag.soup; i++) item(i < w.bag.cooked ? 'cooked' : 'soup', 0, 1 + i * .2, .62, 0, .8); else backpack(w);
+    person(w, { coat: { lumber: K.green, hunter: K.orange, server: K.white, fisher: K.blue, miner: K.violet }[w.job], pants: K.pants, skin: K.skin, tool: w.job !== 'server', blade: K.stone, hold: w.job === 'server' && SELL.some(t => w.bag[t] > 0) });
+    if (w.job === 'server') SELL.flatMap(t => Array(w.bag[t]).fill(t)).forEach((t, i) => item(t, 0, 1 + i * .2, .62, 0, .8)); else backpack(w);
   }
   for (const c of G.customers) {
     const k = 1 - c.warm; person(c, { coat: mix(COATS[c.look], K.ice, k * .55), pants: mix(K.pants, K.ice, k * .4), skin: mix(K.skin, K.ice, k * .7), hold: c.got > 0 });
@@ -245,21 +306,21 @@ function drawOverlay(c, W, H, dt) {
   }
   for (const q of G.customers) if (!q.done && !q.moving && (q.front || G.stage && dist(q, G.player) < 8)) {
     const [x, y] = GLR.project(q.x, 2.5, q.z); box(x - 29, y - 17, 58, 32, 12, '#fff'); c.beginPath(); c.moveTo(x - 6, y + 14); c.lineTo(x + 6, y + 14); c.lineTo(x, y + 22); c.fill();
-    font(17); c.fillStyle = '#24344d'; c.fillText((q.type === 'soup' ? '🍲' : '🍖') + (q.want - q.got), x, y);
+    font(17); c.fillStyle = '#24344d'; c.fillText(({ cooked: '🍖', soup: '🍲', tool: '🔨' })[q.type] + (q.want - q.got), x, y);
   }
   for (const b of G.bears) if (!b.dead && b !== G.boss && (b.hp < CFG[b.kind].hp || dist(b, G.player) < 7)) { const [x, y] = GLR.project(b.x, 3, b.z); box(x - 24, y, 48, 7, 4, '#1c3350'); box(x - 22.5, y + 1.5, 45 * Math.max(0, b.hp) / CFG[b.kind].hp, 4, 2, '#ff5147'); }
   for (const d of G.deer) if (!d.dead && d.hp < CFG.deer.hp) { const [x, y] = GLR.project(d.x, 2.5, d.z); box(x - 18, y, 36, 6, 3, '#1c3350'); box(x - 17, y + 1, 34 * Math.max(0, d.hp) / CFG.deer.hp, 4, 2, '#ffb02e'); }
-  for (const g of activeGrills()) if (g.raw > 6) { const [x, y] = GLR.project(g.x, 1.2, g.z); text((g.in === 'fish' ? '魚 ' : '生肉 ') + g.raw, x, y - 12, 13); }
+  for (const g of activeGrills()) if (g.raw > 6) { const [x, y] = GLR.project(g.x, 1.2, g.z); text(FOOD[g.in][0] + ' ' + g.raw, x, y - 12, 13); }
   const p = G.player, cap = capacity();
   if (!p.frozen && p.hp < 99) { const [x, y] = GLR.project(p.x, 2.5, p.z); box(x - 26, y, 52, 9, 5, '#1c3350'); box(x - 24, y + 2, 48 * p.hp / 100, 5, 3, p.hp < 35 ? '#ff5147' : '#59c8ff'); }
   if (Object.keys(p.bag).some(k => p.bag[k] >= cap)) { const [x, y] = GLR.project(p.x, 2.9, p.z); text('MAX', x, y - 10, 16, '#ffd34d'); }
   if (!lit() && G.everLit) { const [x, y] = GLR.project(0, 2.4, 0); text('火が消えた!', x, y, 18, '#ffb0a8'); }
   for (const t of View.texts) { t.t += dt * 1.1; const [x, y] = GLR.project(t.x, t.y + t.t * 1.6, t.z); c.globalAlpha = clamp((1 - t.t) * 2.5, 0, 1); text(t.text, x, y, t.size * (t.t < .12 ? .6 + t.t * 5 : 1.1), t.color); }
   c.globalAlpha = 1; View.texts = View.texts.filter(t => t.t < 1);
-  if (G.boss) { const w = Math.min(320, W - 60), x = W / 2 - w / 2, y = View.top + 138; text('氷牙の大熊', W / 2, y - 14, 17); box(x, y, w, 16, 8, '#0d1c30'); box(x + 3, y + 3, (w - 6) * Math.max(0, G.boss.hp) / CFG.boss.hp, 10, 5, '#ff5147'); }
+  if (G.boss) { const w = Math.min(320, W - 60), x = W / 2 - w / 2, y = View.top + 138; text(stage().boss.name, W / 2, y - 14, 17); box(x, y, w, 16, 8, '#0d1c30'); box(x + 3, y + 3, (w - 6) * Math.max(0, G.boss.hp) / CFG[G.boss.kind].hp, 10, 5, '#ff5147'); }
   // 雪
-  const n = View.calm ? 25 : 70 + View.storm * 190, wind = 25 + View.storm * 420; while (View.flakes.length < 260) View.flakes.push({ x: Math.random(), y: Math.random(), s: rand(1, 3.2), p: rand(0, 6) });
-  c.fillStyle = 'rgba(255,255,255,.85)'; c.beginPath();
+  const n = View.calm ? 25 : 70 + View.storm * 190, wind = 25 + View.storm * (stage().weather.erupt ? 60 : 420); while (View.flakes.length < 260) View.flakes.push({ x: Math.random(), y: Math.random(), s: rand(1, 3.2), p: rand(0, 6) });
+  c.fillStyle = stage().weather.erupt && G.bliz.on ? 'rgba(255,170,90,.8)' : 'rgba(255,255,255,.85)'; c.beginPath();
   View.flakes.forEach((k, i) => {
     k.y += (30 + k.s * 22) * (1 + View.storm * 2) * dt / H; k.x += (wind * k.s * .4 + Math.sin(View.t + k.p) * 12) * dt / W; if (k.y > 1) k.y = 0; if (k.x > 1) k.x = 0;
     if (i < n) { c.moveTo(k.x * W + k.s, k.y * H); c.arc(k.x * W, k.y * H, k.s, 0, 6.28); }
@@ -274,5 +335,5 @@ function drawFrame(ctx, W, H, dt) {
   const asp = W / H, fov = .7, tan = Math.tan(fov / 2), dst = clamp(6.6 / (tan * asp), 25, 42); View.hw = dst * tan * asp * 1.35;
   const s = View.calm ? 0 : View.shake * .35, foc = { x: f.x + Math.sin(View.t * 61) * s, y: 0, z: f.z + Math.cos(View.t * 53) * s };
   const L = stage().lake; GLR.camera(foc, dst, fov); drawWorld(dt);
-  GLR.render(foc, { R: G.radius, storm: View.storm, time: View.t, night: stage().night, lake: L ? [L.x, L.z, L.rx, L.rz] : [0, 0, 0, 0] }); drawOverlay(ctx, W, H, dt);
+  GLR.render(foc, { R: G.radius, storm: View.storm, time: View.t, night: stage().night, tint: stage().tint, fog: stage().fog, lava: stage().lava, lake: L ? [L.x, L.z, L.rx, L.rz] : [0, 0, 0, 0] }); drawOverlay(ctx, W, H, dt);
 }

@@ -13,8 +13,14 @@ const CFG = {
   bear: { count: 4, hp: 16, meat: 9, respawn: 35, speed: 3.7, dmg: 14, aggro: 6.5 },
   wolf: { hp: 6, meat: 2, respawn: 28, speed: 4.7, dmg: 7, aggro: 7.5 },
   boss: { hp: 320, meat: 24, respawn: 5, speed: 3.3, dmg: 14, slam: 34, slamR: 4.2, slamWait: 1.25, slamEvery: 5 },
+  // range: この距離から雪玉を投げる / delay: 着弾までの秒数 / r: 当たる範囲
+  yeti: { hp: 18, meat: 4, respawn: 32, speed: 3.4, dmg: 12, aggro: 8.5, range: 6, every: 2.6, delay: 0.95, r: 1.5 },
+  golem: { hp: 460, meat: 0, respawn: 5, speed: 2.9, dmg: 16, slam: 36, slamR: 4.4, slamWait: 1.25, slamEvery: 6.5, rockEvery: 4.2, rockDmg: 18, rockR: 1.9, rockWait: 1.3 },
+  erupt: { every: 0.75, dmg: 16, r: 1.8, delay: 1.4 }, // 噴火中に降る岩
   hole: { hp: 5, respawn: 12 },
-  soupPrice: 1.7, // 肉に対するスープの値段の倍率
+  ore: { hp: 6, respawn: 15 },
+  coat: { cold: 0.45, dmg: 0.7 }, // 防寒コート:寒さとダメージの倍率
+  foodPrice: { cooked: 1, soup: 1.7, tool: 1.9 }, // 肉を1としたときの値段の倍率
   customer: { every: 2.6, everyHut: 1.5, max: 8 },
   tower: { range: 13, dmg: 3, every: 1.0 },
 };
@@ -60,21 +66,54 @@ const PADS2 = [
   { id: 'furnace3', icon: '🔥', name: '大かがり火',     cost: 3600, x: 0,    z: 3.1,  req: ['tower2', 'fisher2', 'server1'] },
 ];
 
+const PADS3 = [
+  { id: 'axe1',     icon: '⛏️', name: 'つるはしを強化', cost: 50,   x: -3.6, z: -3.8, req: [] },
+  { id: 'forge',    icon: '🔨', name: '鍛冶場を建てる', cost: 110,  x: -4,   z: 8,    req: ['axe1'] },
+  { id: 'bag1',     icon: '🎒', name: 'かばん拡張',     cost: 180,  x: 3.6,  z: -3.8, req: ['axe1'] },
+  { id: 'lumber1',  icon: '🌲', name: 'きこりを雇う',   cost: 260,  x: -6.6, z: 0,    req: ['forge'] },
+  { id: 'miner1',   icon: '⛏️', name: '鉱夫を雇う',     cost: 420,  x: 6.6,  z: 0,    req: ['lumber1'] },
+  { id: 'furnace2', icon: '🏕️', name: '焚き火 Lv2',    cost: 650,  x: 0,    z: 3.1,  req: ['lumber1', 'bag1'] },
+  { id: 'server1',  icon: '🍖', name: '配膳係を雇う',   cost: 700,  x: 0,    z: 8,    req: ['miner1'] },
+  { id: 'boots',    icon: '🥾', name: '雪ぐつ',         cost: 650,  x: 0,    z: -5.4, req: ['furnace2'] },
+  { id: 'hunter1',  icon: '🏹', name: '狩人を雇う',     cost: 850,  x: -6.6, z: 0,    req: ['furnace2'] },
+  { id: 'coat',     icon: '🧥', name: '防寒コート',     cost: 1100, x: 0,    z: -5.4, req: ['boots'] },
+  { id: 'hut',      icon: '🏠', name: '宿を建てる',     cost: 1200, x: 8,    z: -5.5, req: ['furnace2'] },
+  { id: 'axe2',     icon: '⛏️', name: '炎のつるはし',   cost: 1400, x: -3.6, z: -3.8, req: ['furnace2'] },
+  { id: 'bag2',     icon: '🎒', name: '特大かばん',     cost: 1500, x: 3.6,  z: -3.8, req: ['server1', 'furnace2'] },
+  { id: 'miner2',   icon: '⛏️', name: '鉱夫をもう一人', cost: 1700, x: 6.6,  z: 0,    req: ['hut'] },
+  { id: 'tower',    icon: '🗼', name: '見張り塔',       cost: 1800, x: 0,    z: -8.6, req: ['axe2'] },
+  { id: 'tower2',   icon: '🗼', name: '見張り塔をもう一つ', cost: 2200, x: -8.4, z: -5, req: ['tower'] },
+  { id: 'furnace3', icon: '🔥', name: '大かがり火',     cost: 5000, x: 0,    z: 3.1,  req: ['tower2', 'miner2', 'server1', 'coat'] },
+];
+
 // ステージごとの違い。stations は「in を焼いて/煮て out にする」設備
 const GRILL = { x: -4, z: 4.2, r: 1, in: 'raw', out: 'cooked' };
 const STAGES = [
   {
-    name: '雪の森', pads: PADS1, price: [5, 8, 12], night: 0, lake: null, seed: 7, deerSides: [-1, 1], deer: 12, holes: [],
+    name: '雪の森', pads: PADS1, price: [5, 8, 12], night: 0, lake: null, seed: 7, deerSides: [-1, 1], deer: 12, node: 'fish', holes: [],
     stations: [GRILL, { ...GRILL, id: 'grill2', z: 8 }], towers: [{ id: 'tower', x: 0, z: -8.6, r: 1.1 }],
-    foe: 'bear', foeName: '熊', packs: [-16, -5.5, 5, 15.5].map(x => ({ x, n: 1 })), raid: n => Math.min(3, n - 1), boss: false,
+    foe: 'bear', foeName: '熊', packs: [-16, -5.5, 5, 15.5].map(x => ({ x, n: 1 })), raid: n => Math.min(3, n - 1), boss: null, springs: [], tint: [1, 1, 1], fog: [1, 1, 1], lava: 0,
+    weather: { erupt: false, warn: 'まもなく猛吹雪が来る!', on: '猛吹雪! 火を絶やすな', clear: '吹雪がやんだ', raid: '吹雪にまぎれて' },
     blizzard: { first: 80, every: 85, length: 20, warn: 4 },
   },
   {
-    name: '氷の湖', pads: PADS2, price: [7, 11, 16], night: 0.85, lake: { x: 18, z: 0, rx: 7.8, rz: 12 }, seed: 23, deerSides: [-1], deer: 8,
+    name: '氷の湖', pads: PADS2, price: [7, 11, 16], night: 0.85, lake: { x: 18, z: 0, rx: 7.8, rz: 12 }, seed: 23, deerSides: [-1], deer: 8, node: 'fish',
     holes: [[13, -2], [13.5, 3.5], [16.5, -6.5], [17, 0.5], [17, 7], [21, -3.5], [21, 4]],
     stations: [GRILL, { ...GRILL, id: 'pot', z: 8, in: 'fish', out: 'soup' }],
     towers: [{ id: 'tower', x: 0, z: -8.6, r: 1.1 }, { id: 'tower2', x: -8.4, z: -5, r: 1.1 }],
-    foe: 'wolf', foeName: '狼', packs: [-15, 0, 14].map(x => ({ x, n: 3 })), raid: n => Math.min(6, n + 1), boss: true,
+    foe: 'wolf', foeName: '狼', packs: [-15, 0, 14].map(x => ({ x, n: 3 })), raid: n => Math.min(6, n + 1),
+    boss: { kind: 'boss', name: '氷牙の大熊', won: '大熊を撃退した!' }, springs: [], tint: [0.5, 0.6, 0.92], fog: [0.32, 0.42, 0.72], lava: 0,
+    weather: { erupt: false, warn: 'まもなく猛吹雪が来る!', on: '猛吹雪! 火を絶やすな', clear: '吹雪がやんだ', raid: '吹雪にまぎれて' },
     blizzard: { first: 75, every: 75, length: 22, warn: 4 },
+  },  {
+    name: '眠れる火山', pads: PADS3, price: [9, 14, 20], night: 0.8, lake: null, seed: 41, deerSides: [-1], deer: 8, node: 'ore',
+    holes: [[13.5, -5], [14, 1.5], [16.5, -1.5], [17, 5], [18, -6.5], [20, 1.5], [21, -3], [14.5, -9.5]],
+    springs: [{ x: 13, z: 10, r: 2.8 }, { x: -13.5, z: -11, r: 2.8 }, { x: 8, z: -19, r: 2.8 }], // 外で温まれる温泉
+    stations: [GRILL, { ...GRILL, id: 'forge', z: 8, in: 'ore', out: 'tool' }],
+    towers: [{ id: 'tower', x: 0, z: -8.6, r: 1.1 }, { id: 'tower2', x: -8.4, z: -5, r: 1.1 }],
+    foe: 'yeti', foeName: '雪男', packs: [-18, -8, 1, 16].map(x => ({ x, n: 1 })), raid: n => Math.min(5, n),
+    boss: { kind: 'golem', name: '溶岩の巨人', won: '巨人をしずめた!' }, tint: [0.98, 0.68, 0.62], fog: [0.8, 0.45, 0.42], lava: 1,
+    weather: { erupt: true, warn: '地鳴りがする… 噴火が近い!', on: '噴火! 落ちてくる岩をよけろ', clear: '噴火がおさまった', raid: '噴火に追われて' },
+    blizzard: { first: 85, every: 75, length: 18, warn: 4 },
   },
 ];

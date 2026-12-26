@@ -24,4 +24,4 @@ button{font:inherit;color:#fff;border:0;background:#2a5590;min-height:48px;borde
 button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 @media(max-height:480px){#title{padding-top:20px;padding-bottom:16px;gap:6px}h1{font-size:44px}h1 br{display:none}}
 @media(prefers-reduced-motion:reduce){#fire.low{animation:none}}
-#stages{display:flex;gap:10px;width:min(320px,100%)}#stages button{flex:1;width:auto;padding:0 8px;background:#1c3350e6}#stages button[aria-pressed=true]{background:#fff;color:#1c3350;font-weight:900}#stages button:disabled{opacity:.5}
+#stages{display:flex;gap:8px;width:min(340px,100%)}#stages button{flex:1;width:auto;padding:0 4px;font-size:15px;white-space:nowrap;background:#1c3350e6}#stages button[aria-pressed=true]{background:#fff;color:#1c3350;font-weight:900}#stages button:disabled{opacity:.5}

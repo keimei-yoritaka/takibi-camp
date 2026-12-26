@@ -1,6 +1,6 @@
 // 入力・音・HUD・セーブ・メインループ
 {
-  const $ = id => document.getElementById(id), KEYS = ['takibi-camp-v1', 'takibi-camp-v1-s2'], PROG = 'takibi-camp-progress';
+  const $ = id => document.getElementById(id), KEYS = ['takibi-camp-v1', 'takibi-camp-v1-s2', 'takibi-camp-v1-s3'], PROG = 'takibi-camp-progress';
   const ov = $('overlay'), ctx = ov.getContext('2d');
   let W, H, running = false, last = 0, saveT = 0, warnT = 0;
 
@@ -13,6 +13,7 @@
   }
   let up = 0;
   const SND = {
+    mine: () => { tone(1250, .07, 'triangle', .09, 700); tone(210, .06, 'square', .05, 120); }, throw: () => tone(260, .22, 'sine', .08, 620), impact: () => tone(120, .22, 'sawtooth', .1, 40),
     splash: () => tone(520, .16, 'sine', .1, 190), slam: () => tone(80, .5, 'sawtooth', .2, 30), warnslam: () => tone(330, .5, 'square', .05, 660), boss: () => tone(70, 1.2, 'sawtooth', .18, 140),
     chop: () => tone(190, .09, 'square', .07, 70), hit: () => tone(150, .12, 'sawtooth', .08, 60), pick: () => { up = Math.min(up + 1, 12); tone(420 * 1.05 ** up, .07, 'triangle', .08); },
     money: () => { up = Math.min(up + 1, 14); tone(780 * 1.05 ** up, .08, 'square', .035); }, pay: () => { up = Math.min(up + 1, 20); tone(300 * 1.05 ** up, .05, 'square', .035); },
@@ -28,22 +29,24 @@
     play(e.type); const { x, z } = e;
     if (e.type === 'chop') burst(x, 1, z, K.cut, 5), burst(x, 2.4, z, K.snow, 4, 1.5);
     if (e.type === 'splash') burst(x, .3, z, K.ice, 9, 2, .15, .3, 5);
-    if (e.type === 'boss') { banner('氷牙の大熊があらわれた!', 'cold'); View.shake = 1; }
+    if (e.type === 'mine') burst(x, .9, z, K.ore, 5, 2.5, .13, .8), burst(x, .7, z, K.rock2, 4);
+    if (e.type === 'impact') { if (e.data === 'rock') { burst(x, .3, z, K.fire2, 10, 4, .18, 1, 4); burst(x, .3, z, K.rock, 8, 4, .25); View.shake = Math.max(View.shake, .35); } else burst(x, .3, z, K.snow, 10, 3, .2); }
+    if (e.type === 'boss') { banner(stage().boss.name + 'があらわれた!', 'cold'); View.shake = 1; }
     if (e.type === 'slam') { View.shake = 1.2; burst(x, .3, z, K.ice, 40, 9, .3, .3, 5); }
     if (e.type === 'fell') burst(x, .6, z, K.snow, 10, 3, .22);
     if (e.type === 'hit') { burst(x, 1, z, K.white, 5); floatText('-' + e.data, x, 1.8, z, '#fff', 17); }
-    if (e.type === 'kill') burst(x, .8, z, K.snow, 14, 3.5, .25), View.shake = { bear: .5, boss: 1.5 }[e.data] || .15;
+    if (e.type === 'kill') burst(x, .8, z, K.snow, 14, 3.5, .25), View.shake = { bear: .5, boss: 1.5, golem: 1.8 }[e.data] || .15;
     if (e.type === 'money') floatText('+$' + e.data, x, 2.2, z, '#a8f07a', 17);
     if (e.type === 'sell') floatText('ありがとう!', x, 2.5, z, '#ffe08a', 15);
-    if (e.type === 'full') floatText({ raw: '生肉', log: '薪', cooked: '焼き肉', fish: '魚', soup: 'スープ' }[e.data] + 'はもう持てない!', x, 3.9, z, '#ffd34d', 17);
+    if (e.type === 'full') floatText({ raw: '生肉', log: '薪', cooked: '焼き肉', fish: '魚', soup: 'スープ', ore: '鉱石', tool: '道具' }[e.data] + 'はもう持てない!', x, 3.9, z, '#ffd34d', 17);
     if (e.type === 'hurt') { floatText('-' + e.data, x, 2.2, z, '#ff6b5e', 24); View.shake = .7; burst(x, 1, z, K.red, 8); }
     if (e.type === 'fuel') burst(0, 1.3, 0, K.fire2, 5, 1.5, .13, 1, 4);
     if (e.type === 'lit') { banner('焚き火に火がついた!'); burst(0, 1, 0, K.fire2, 40, 5, .2, 1, 6); }
     if (e.type === 'out') banner('火が消えた! 薪をくべよう', 'cold');
-    if (e.type === 'warn') banner('まもなく猛吹雪が来る!', 'cold');
-    if (e.type === 'blizzard') banner('猛吹雪! 火を絶やすな', 'cold');
-    if (e.type === 'raid') banner(`吹雪にまぎれて${stage().foeName}が来た!`, 'cold');
-    if (e.type === 'clear') banner('吹雪がやんだ');
+    if (e.type === 'warn') banner(stage().weather.warn, 'cold');
+    if (e.type === 'blizzard') banner(stage().weather.on, 'cold');
+    if (e.type === 'raid') banner(`${stage().weather.raid}${stage().foeName}が来た!`, 'cold');
+    if (e.type === 'clear') banner(stage().weather.clear);
     if (e.type === 'freeze') { banner('凍りついてしまった…', 'cold'); burst(x, 1, z, K.ice, 20, 3, .2, .3); }
     if (e.type === 'buy') {
       banner(e.data.name + '!'); burst(x, .4, z, K.fire2, 26, 4, .2, .6, 6); burst(x, .4, z, K.cash, 14, 4, .2, .3, 6);
@@ -51,7 +54,7 @@
     }
     if (e.type === 'win') { prog.cleared = Math.max(prog.cleared, G.stage + 1); save(); setTimeout(() => {
       const next = G.stage + 1 < STAGES.length;
-      $('winT').textContent = next ? '大かがり火、完成!' : '大熊を撃退した!'; $('next').hidden = !next; $('go').classList.toggle('main', !next);
+      $('winT').textContent = stage().boss ? stage().boss.won : '大かがり火、完成!'; $('next').hidden = !next; $('go').classList.toggle('main', !next);
       const m = Math.floor(G.time / 60), s = Math.floor(G.time % 60);
       $('result').textContent = `${m}分${s}秒でクリア。売上 $${G.earned.toLocaleString()}、倒した${stage().foeName} ${G.kills}頭。`; show('win');
     }, 2200); }
@@ -98,7 +101,7 @@
   $('open').onclick = () => { $('sure').hidden = true; $('reset').hidden = false; save(); show('menu'); };
   $('reset').onclick = () => { $('reset').hidden = true; $('sure').hidden = false; };
   $('sure').onclick = $('again').onclick = () => { newGame(null, G.stage); View.guide = null; snapCam(); save(); start(); };
-  $('next').onclick = () => { save(); openStage(G.stage + 1); save(); start(); banner(`ステージ2 ${stage().name}`); };
+  $('next').onclick = () => { save(); openStage(G.stage + 1); save(); start(); banner(`ステージ${G.stage + 1} ${stage().name}`); };
   $('pick').onclick = () => { save(); stageUI(); show('title'); };
   STAGES.forEach((_, i) => { const b = document.createElement('button'); b.onclick = () => { save(); openStage(i); }; $('stages').append(b); });
   $('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? '音:オフ' : '音:オン'; };

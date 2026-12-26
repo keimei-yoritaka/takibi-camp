@@ -14,11 +14,11 @@ const GLR = (() => {
   const FS = `#version 300 es
   precision highp float; precision highp sampler2DShadow;
   in vec3 W; in vec3 N; in vec4 C; in vec3 S; out vec4 o;
-  uniform sampler2DShadow T; uniform float R, storm, time, night; uniform vec4 lake; uniform vec3 focus;
+  uniform sampler2DShadow T; uniform float R, storm, time, night, lava; uniform vec4 lake; uniform vec3 tint, fogc; uniform vec3 focus;
   float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); }
   float no(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
   void main(){
-    vec3 n=normalize(N), al=C.rgb; float e=max(C.a,0.), d=length(W.xz), ring=0.;
+    vec3 n=normalize(N), al=C.rgb; float e=max(C.a,0.), d=length(W.xz), ring=0., hot=0.;
     if(C.a<0.){
       float k=no(W.xz*.35)*.6+no(W.xz*1.3)*.4;
       al=mix(vec3(.80,.88,.97),vec3(.95,.97,1.),k);
@@ -34,6 +34,11 @@ const GLR = (() => {
         vec3 ic=mix(vec3(.38,.66,.84),vec3(.60,.84,.95),no(W.xz*.25)); ic=mix(ic,vec3(.93,.98,1.),smoothstep(.022,.0,c1)*.8+smoothstep(.02,.0,c2)*.35);
         ic=mix(ic,vec3(.95),smoothstep(.62,.8,no(W.xz*.7+3.))*.45); al=mix(al,ic,ice);
       }
+      if(lava>0.){
+        float rock=smoothstep(.46,.62,no(W.xz*.16+9.)+smoothstep(-14.,-30.,W.z)*.4)*smoothstep(max(R,9.)+.5,max(R,9.)+4.,d);
+        al=mix(al,mix(vec3(.30,.25,.28),vec3(.44,.38,.40),no(W.xz*1.6)),rock);
+        hot=smoothstep(.035,.0,abs(no(W.xz*.42+3.)-.5))*rock*(.8+.2*sin(time*1.7+W.x));
+      }
       ring=smoothstep(.16,.05,abs(d-R))*step(.5,R);
     }
     float sh=0.;
@@ -43,14 +48,15 @@ const GLR = (() => {
     vec3 amb=mix(vec3(.40,.50,.72),vec3(.55,.64,.84),n.y*.5+.5);
     vec3 L=amb*.78+vec3(.62,.56,.48)*nd*mix(.12,1.,sh);
     L=mix(L,L*vec3(.60,.70,.90),storm*(1.-night*.6));
-    L*=mix(vec3(1.),vec3(.50,.60,.92),night);
+    L*=mix(vec3(1.),tint,night);
     vec3 fv=vec3(0.,2.2,0.)-W; float fd=length(fv);
     float at=smoothstep(R*1.15,0.,fd)*(.92+.08*sin(time*9.)*sin(time*5.3));
     L+=vec3(1.,.50,.16)*at*(.35+.65*max(dot(n,fv/fd),0.))*(.75+storm*.5+night*.35);
     vec3 c=al*mix(L,vec3(1.),min(e,1.));
     c=mix(c,vec3(1.,.58,.16),ring*.85);
     float far=smoothstep(11.,27.,length((W-focus).xz));
-    c=mix(c,vec3(.70,.80,.93)*mix(1.,.72,storm)*mix(vec3(1.),vec3(.32,.42,.72),night),far*mix(.25,.8,storm));
+    c=mix(c,vec3(.70,.80,.93)*mix(1.,.72,storm)*mix(vec3(1.),fogc,night),far*mix(.25,mix(.8,.45,lava),storm));
+    c=mix(c,vec3(1.,.42,.08),hot);
     o=vec4(c,1.); }`;
   const SVS = `#version 300 es
   layout(location=0) in vec3 p; layout(location=2) in vec4 a; layout(location=3) in vec4 b; layout(location=4) in vec4 c;
@@ -109,7 +115,7 @@ const GLR = (() => {
   }
   function setup() {
     prog = build(VS, FS); sprog = build(SVS, SFS);
-    for (const k of ['VP', 'LP', 'T', 'R', 'storm', 'time', 'night', 'lake', 'focus']) U[k] = gl.getUniformLocation(prog, k);
+    for (const k of ['VP', 'LP', 'T', 'R', 'storm', 'time', 'night', 'lake', 'lava', 'tint', 'fogc', 'focus']) U[k] = gl.getUniformLocation(prog, k);
     SU.LP = gl.getUniformLocation(sprog, 'LP');
     for (const [k, data] of Object.entries(shapes())) {
       const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
@@ -182,7 +188,7 @@ const GLR = (() => {
     gl.clearColor(.7, .8, .93, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.useProgram(prog); gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.uniformMatrix4fv(U.VP, false, VP); gl.uniformMatrix4fv(U.LP, false, LP); gl.uniform1i(U.T, 0);
-    gl.uniform1f(U.R, u.R); gl.uniform1f(U.storm, u.storm); gl.uniform1f(U.time, u.time); gl.uniform1f(U.night, u.night); gl.uniform4f(U.lake, ...u.lake); gl.uniform3f(U.focus, f.x, 0, f.z);
+    gl.uniform1f(U.R, u.R); gl.uniform1f(U.storm, u.storm); gl.uniform1f(U.time, u.time); gl.uniform1f(U.night, u.night); gl.uniform4f(U.lake, ...u.lake); gl.uniform1f(U.lava, u.lava); gl.uniform3f(U.tint, ...u.tint); gl.uniform3f(U.fogc, ...u.fog); gl.uniform3f(U.focus, f.x, 0, f.z);
     draw();
     for (const k in meshes) meshes[k].n = 0;
   }
