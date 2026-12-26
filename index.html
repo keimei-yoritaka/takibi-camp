@@ -7,21 +7,28 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#b9d0ec">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="たきびキャンプ">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon/180.png">
+<link rel="icon" href="icon/192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;900&display=swap">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<canvas id="gl"></canvas><div id="frost"></div><canvas id="overlay" aria-label="ゲーム画面。ドラッグまたは矢印キーで移動"></canvas>
+<canvas id="gl"></canvas><div id="frost"></div><canvas id="overlay" aria-label="ゲームの がめん"></canvas>
 <div id="stick"><i id="knob"></i></div>
 <div id="hud">
   <div class="top"><div class="chip">$<b id="money">0</b></div>
-    <div id="fire"><span>焚き火</span><div class="bar"><i id="fuel"></i><em id="fuelN"></em></div></div>
+    <div id="fire"><span>たきび</span><div class="bar"><i id="fuel"></i><em id="fuelN"></em></div></div>
     <button id="open" aria-label="メニュー">Ⅱ</button></div>
   <div id="banner" role="status"></div><div id="task"></div>
 </div>
-<section id="title"><h1>たきび<br>キャンプ</h1><div id="stages" hidden></div><p id="lead">薪を集めて火を守り、焼いた肉で凍えた人たちを助けよう。</p><button id="start" class="main">はじめる</button><small>ドラッグで移動。攻撃や受け渡しは近づくだけ。</small></section>
-<section id="menu" hidden><h2>ひとやすみ</h2><button id="resume" class="main">つづける</button><button id="mute">音:オン</button><button id="pick">ステージを選ぶ</button><button id="reset">最初からやり直す</button><button id="sure" class="danger" hidden>本当に消してやり直す</button></section>
-<section id="win" hidden><h2 id="winT">大かがり火、完成!</h2><p id="result"></p><button id="next" class="main">次のステージへ</button><button id="go">このまま続ける</button><button id="again">最初から遊ぶ</button></section>
+<section id="title"><h1>たきび<br>キャンプ</h1><div id="stages" hidden></div><p id="lead">きを あつめて たきびを つけよう。<br>さむい みんなを たすけてね。</p><button id="start" class="main">はじめる</button><button id="how" hidden>がめん いっぱいで あそぶには</button><small>ゆびで なぞると うごくよ</small></section>
+<section id="menu" hidden><h2>ひとやすみ</h2><button id="resume" class="main">つづける</button><button id="mute">おと オン</button><button id="full" hidden>おおきい がめん オン</button><button id="pick">ステージを えらぶ</button><button id="reset">さいしょから やりなおす</button><button id="sure" class="danger" hidden>ほんとうに けして やりなおす</button></section>
+<section id="help" hidden><h2>がめん いっぱいで あそぶ</h2><ol><li>ブラウザの「きょうゆう」ボタンを おす</li><li>「ホームがめんに ついか」を えらぶ</li><li>できた アイコンから ゲームを ひらく</li></ol><p>おうちの ひとに やって もらってね。</p><button id="back" class="main">わかった</button></section>
+<section id="win" hidden><h2 id="winT">すごい たきびが できたよ!</h2><p id="result"></p><button id="next" class="main">つぎの ステージへ</button><button id="go">このまま つづける</button><button id="again">さいしょから あそぶ</button></section>
 <script src="js/config.js"></script><script src="js/game.js"></script><script src="js/gl.js"></script><script src="js/view.js"></script><script src="js/main.js"></script>
 </body>
 </html>

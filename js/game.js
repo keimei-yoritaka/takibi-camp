@@ -469,36 +469,36 @@ function update(dt) {
 }
 
 /* ---- 次にやることの案内 ---- */
-const FOOD = { raw: ['生肉', '鹿を狩って肉を集めよう'], fish: ['魚', '湖の穴で魚を釣ろう'], cooked: ['焼けた肉'], soup: ['スープ'],
-  ore: ['鉱石', '岩場で鉱石を掘ろう'], tool: ['道具'] };
-const COOK = { raw: ['グリル', '生肉をグリルで焼こう'], fish: ['鍋', '魚を鍋で煮よう'], ore: ['鍛冶場', '鉱石を鍛冶場で打とう'] };
+const FOOD = { raw: ['おにく', 'しかの おにくを あつめよう'], fish: ['おさかな', 'あなで おさかなを つろう'], cooked: ['やいた おにく'], soup: ['スープ'],
+  ore: ['いし', 'ひかる いしを ほろう'], tool: ['どうぐ'] };
+const COOK = { raw: ['グリル', 'おにくを グリルで やこう'], fish: ['なべ', 'おさかなを なべに いれよう'], ore: ['どうぐやさん', 'いしを どうぐやさんへ'] };
 function guide() {
   const p = G.player, b = p.bag, at = (o, text) => ({ x: o.x, z: o.z, text, o });
   const max = CFG.fire.max[fireLv()], cap = capacity(), gs = activeGrills();
   const tree = nearest(G.trees, p, t => t.z > -20);
-  const place = g => at(g, b[g.in] >= cap ? `${FOOD[g.in][0]}がいっぱい! ${COOK[g.in][0]}に置こう` : COOK[g.in][1]);
-  if (!G.everLit) return b.log >= 5 || (b.log && dist(p, FURNACE) < 4) ? at(FURNACE, '焚き火に薪をくべよう') : at(tree, '木に近づいて薪を集めよう');
-  if (G.boss) return at(G.boss, G.boss.slam > 0 ? '赤い円から離れろ!' : stage().boss.name + 'を倒そう!');
-  if (p.hp < 30 && lit() && !isWarm(p)) return at(FURNACE, '凍えそう! 焚き火で温まろう');
-  if (G.fuel < max * 0.25) return b.log >= Math.min(8, cap) || (b.log && dist(p, FURNACE) < 4) ? at(FURNACE, '火が弱い! 薪をくべよう') : at(tree, '火が弱い! 薪を集めよう');
+  const place = g => at(g, b[g.in] >= cap ? `${FOOD[g.in][0]}が いっぱい! ${COOK[g.in][0]}へ` : COOK[g.in][1]);
+  if (!G.everLit) return b.log >= 5 || (b.log && dist(p, FURNACE) < 4) ? at(FURNACE, 'たきびに きを いれよう') : at(tree, 'きの ちかくへ いこう');
+  if (G.boss) return at(G.boss, G.boss.slam > 0 ? 'あかい まるから にげて!' : stage().boss.name + 'を やっつけよう!');
+  if (p.hp < 30 && lit() && !isWarm(p)) return at(FURNACE, 'さむいよ! たきびへ いこう');
+  if (G.fuel < max * 0.25) return b.log >= Math.min(8, cap) || (b.log && dist(p, FURNACE) < 4) ? at(FURNACE, 'ひが ちいさい! きを いれよう') : at(tree, 'ひが ちいさい! きを あつめよう');
   const pad = openPads().sort((x, y) => (x.cost - (G.paid[x.id] || 0)) - (y.cost - (G.paid[y.id] || 0)))[0];
-  if (pad && G.money >= pad.cost - (G.paid[pad.id] || 0)) return at(pad, `${pad.name}(パネルの上に立つ)`);
-  if (G.cash >= 5 && (G.cash >= 60 || dist(p, CASH) < 7 || (pad && G.money + G.cash >= pad.cost - (G.paid[pad.id] || 0)))) return at(CASH, 'お金を回収しよう');
+  if (pad && G.money >= pad.cost - (G.paid[pad.id] || 0)) return at(pad, `あおい ところで ${pad.name}`);
+  if (G.cash >= 5 && (G.cash >= 60 || dist(p, CASH) < 7 || (pad && G.money + G.cash >= pad.cost - (G.paid[pad.id] || 0)))) return at(CASH, 'おかねを ひろおう');
   const near = (x, y) => dist(x, p) - dist(y, p);
   const full = gs.filter(g => b[g.in] >= cap).sort(near)[0];
   if (full) return place(full);
-  for (const t of SELL) if (b[t] && G.stock[t] < CFG.counterCap - 2) return at(COUNTER, `${FOOD[t][0]}をカウンターへ`);
+  for (const t of SELL) if (b[t] && G.stock[t] < CFG.counterCap - 2) return at(COUNTER, `${FOOD[t][0]}を おみせへ`);
   const put = gs.filter(g => b[g.in] && (b[g.in] >= cap * 0.8 || dist(p, g) < 4)).sort((x, y) => x.raw - y.raw)[0];
   if (put) return place(put);
   if (!has('server1')) {
     const ready = gs.slice().sort((x, y) => y.cooked - x.cooked)[0];
-    if (ready.cooked >= 3 && G.stock[ready.out] < 15) return at(ready, `${FOOD[ready.out][0]}を受け取ろう`);
-    if (ready.raw + ready.cooked > 0 && !b[ready.in] && dist(p, ready) < 4) return at(ready, 'できあがりを待とう');
+    if (ready.cooked >= 3 && G.stock[ready.out] < 15) return at(ready, `${FOOD[ready.out][0]}を もらおう`);
+    if (ready.raw + ready.cooked > 0 && !b[ready.in] && dist(p, ready) < 4) return at(ready, 'できるまで まとう');
   }
   // 在庫の少ない食材を集めに行く。集めかけの食材があれば続ける
   const amount = g => g.raw + g.cooked + G.stock[g.out] - b[g.in] * 5;
   const need = gs.slice().sort((x, y) => amount(x) - amount(y))[0];
   const src = need.in === 'raw' ? nearest(G.deer, p) : nearest(G.holes, p);
-  return at(src || tree, src ? FOOD[need.in][1] : '薪を集めよう');
+  return at(src || tree, src ? FOOD[need.in][1] : 'きを あつめよう');
 }
 if (typeof module !== 'undefined') module.exports = {};

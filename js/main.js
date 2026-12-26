@@ -31,32 +31,32 @@
     if (e.type === 'splash') burst(x, .3, z, K.ice, 9, 2, .15, .3, 5);
     if (e.type === 'mine') burst(x, .9, z, K.ore, 5, 2.5, .13, .8), burst(x, .7, z, K.rock2, 4);
     if (e.type === 'impact') { if (e.data === 'rock') { burst(x, .3, z, K.fire2, 10, 4, .18, 1, 4); burst(x, .3, z, K.rock, 8, 4, .25); View.shake = Math.max(View.shake, .35); } else burst(x, .3, z, K.snow, 10, 3, .2); }
-    if (e.type === 'boss') { banner(stage().boss.name + 'があらわれた!', 'cold'); View.shake = 1; }
+    if (e.type === 'boss') { banner(stage().boss.name + 'が でたよ!', 'cold'); View.shake = 1; }
     if (e.type === 'slam') { View.shake = 1.2; burst(x, .3, z, K.ice, 40, 9, .3, .3, 5); }
     if (e.type === 'fell') burst(x, .6, z, K.snow, 10, 3, .22);
     if (e.type === 'hit') { burst(x, 1, z, K.white, 5); floatText('-' + e.data, x, 1.8, z, '#fff', 17); }
     if (e.type === 'kill') burst(x, .8, z, K.snow, 14, 3.5, .25), View.shake = { bear: .5, boss: 1.5, golem: 1.8 }[e.data] || .15;
     if (e.type === 'money') floatText('+$' + e.data, x, 2.2, z, '#a8f07a', 17);
     if (e.type === 'sell') floatText('ありがとう!', x, 2.5, z, '#ffe08a', 15);
-    if (e.type === 'full') floatText({ raw: '生肉', log: '薪', cooked: '焼き肉', fish: '魚', soup: 'スープ', ore: '鉱石', tool: '道具' }[e.data] + 'はもう持てない!', x, 3.9, z, '#ffd34d', 17);
+    if (e.type === 'full') floatText({ raw: 'おにく', log: 'き', cooked: 'やいた おにく', fish: 'おさかな', soup: 'スープ', ore: 'いし', tool: 'どうぐ' }[e.data] + 'は もう もてないよ!', x, 3.9, z, '#ffd34d', 17);
     if (e.type === 'hurt') { floatText('-' + e.data, x, 2.2, z, '#ff6b5e', 24); View.shake = .7; burst(x, 1, z, K.red, 8); }
     if (e.type === 'fuel') burst(0, 1.3, 0, K.fire2, 5, 1.5, .13, 1, 4);
-    if (e.type === 'lit') { banner('焚き火に火がついた!'); burst(0, 1, 0, K.fire2, 40, 5, .2, 1, 6); }
-    if (e.type === 'out') banner('火が消えた! 薪をくべよう', 'cold');
+    if (e.type === 'lit') { banner('たきびに ひが ついた!'); burst(0, 1, 0, K.fire2, 40, 5, .2, 1, 6); }
+    if (e.type === 'out') banner('ひが きえた! きを いれよう', 'cold');
     if (e.type === 'warn') banner(stage().weather.warn, 'cold');
     if (e.type === 'blizzard') banner(stage().weather.on, 'cold');
-    if (e.type === 'raid') banner(`${stage().weather.raid}${stage().foeName}が来た!`, 'cold');
+    if (e.type === 'raid') banner(`${stage().foeName}が きたよ!`, 'cold');
     if (e.type === 'clear') banner(stage().weather.clear);
-    if (e.type === 'freeze') { banner('凍りついてしまった…', 'cold'); burst(x, 1, z, K.ice, 20, 3, .2, .3); }
+    if (e.type === 'freeze') { banner('カチコチに こおっちゃった…', 'cold'); burst(x, 1, z, K.ice, 20, 3, .2, .3); }
     if (e.type === 'buy') {
       banner(e.data.name + '!'); burst(x, .4, z, K.fire2, 26, 4, .2, .6, 6); burst(x, .4, z, K.cash, 14, 4, .2, .3, 6);
       View.pop[e.data.id] = 1; save();
     }
     if (e.type === 'win') { prog.cleared = Math.max(prog.cleared, G.stage + 1); save(); setTimeout(() => {
       const next = G.stage + 1 < STAGES.length;
-      $('winT').textContent = stage().boss ? stage().boss.won : '大かがり火、完成!'; $('next').hidden = !next; $('go').classList.toggle('main', !next);
+      $('winT').textContent = stage().boss ? stage().boss.won : 'すごい たきびが できたよ!'; $('next').hidden = !next; $('go').classList.toggle('main', !next);
       const m = Math.floor(G.time / 60), s = Math.floor(G.time % 60);
-      $('result').textContent = `${m}分${s}秒でクリア。売上 $${G.earned.toLocaleString()}、倒した${stage().foeName} ${G.kills}頭。`; show('win');
+      $('result').textContent = `${m}ふん ${s}びょうで クリア!\n${stage().foeName}を ${G.kills}かい やっつけたよ。`; show('win');
     }, 2200); }
   }
 
@@ -94,8 +94,23 @@
   }
 
   /* 画面 */
-  function show(id) { for (const s of ['title', 'menu', 'win']) $(s).hidden = s !== id; running = !id; if (id) release(); $('hud').classList.toggle('on', !!running || id !== 'title'); }
-  function start() { if (!ac) try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch {} ac?.resume?.(); show(null); }
+  function show(id) { for (const s of ['title', 'menu', 'win', 'help']) $(s).hidden = s !== id; running = !id; if (id) release(); $('hud').classList.toggle('on', !!running || id !== 'title'); }
+  /* 全画面:ブラウザのメニューに触れて中断しないようにする */
+  const root = document.documentElement, canFull = !!((document.fullscreenEnabled || document.webkitFullscreenEnabled) && (root.requestFullscreen || root.webkitRequestFullscreen));
+  const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  const isApp = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true; // ホーム画面から起動
+  let wantFull = read('takibi-camp-full') !== 'off';
+  function enterFull() {
+    if (!canFull || !wantFull || isApp || isFull()) return;
+    try { (root.requestFullscreen ? root.requestFullscreen({ navigationUI: 'hide' }) : root.webkitRequestFullscreen())?.catch?.(() => {}); } catch {} // 断られても普通に遊べる
+  }
+  function fullUI() { $('full').textContent = wantFull ? 'おおきい がめん オン' : 'おおきい がめん オフ'; }
+  for (const t of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(t, () => { resize(); if (!isFull() && running) { save(); show('menu'); } }); // 解除されたら止めて待つ
+  $('full').hidden = !canFull || isApp; $('how').hidden = canFull || isApp || self !== top || !matchMedia('(pointer: coarse)').matches; // 他のページに埋め込まれているときは出さない
+  fullUI();
+  $('full').onclick = () => { wantFull = !wantFull; write('takibi-camp-full', wantFull ? 'on' : 'off'); fullUI(); if (wantFull) enterFull(); else if (isFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); };
+  $('how').onclick = () => show('help'); $('back').onclick = () => show('title');
+  function start() { if (!ac) try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch {} ac?.resume?.(); show(null); enterFull(); }
   function snapCam() { View.cam.x = G.player.x; View.cam.z = G.player.z; View.parts = []; View.texts = []; View.storm = 0; }
   $('start').onclick = start; $('resume').onclick = start; $('go').onclick = start;
   $('open').onclick = () => { $('sure').hidden = true; $('reset').hidden = false; save(); show('menu'); };
@@ -104,7 +119,7 @@
   $('next').onclick = () => { save(); openStage(G.stage + 1); save(); start(); banner(`ステージ${G.stage + 1} ${stage().name}`); };
   $('pick').onclick = () => { save(); stageUI(); show('title'); };
   STAGES.forEach((_, i) => { const b = document.createElement('button'); b.onclick = () => { save(); openStage(i); }; $('stages').append(b); });
-  $('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? '音:オフ' : '音:オン'; };
+  $('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? 'おと オフ' : 'おと オン'; };
   document.addEventListener('visibilitychange', () => { if (document.hidden) { if (running) save(); release(); ac?.suspend?.(); } else ac?.resume?.(); });
   addEventListener('pagehide', () => { if (running) save(); });
 
@@ -113,7 +128,7 @@
   function hud(dt) {
     set($('money'), G.money.toLocaleString()); const max = CFG.fire.max[fireLv()], r = clamp(G.fuel / max, 0, 1);
     $('fuel').style.width = r * 100 + '%'; $('fire').classList.toggle('low', r < .25); set($('fuelN'), `${Math.ceil(G.fuel)}/${max}`);
-    set($('task'), G.player.frozen > 0 ? '仲間が焚き火まで運んでいます…' : View.guide ? View.guide.text : ''); $('frost').style.opacity = isWarm(G.player) ? 0 : clamp(1.15 - G.player.hp / 100, .15, 1);
+    set($('task'), G.player.frozen > 0 ? 'たきびまで はこんで もらってるよ…' : View.guide ? View.guide.text : ''); $('frost').style.opacity = isWarm(G.player) ? 0 : clamp(1.15 - G.player.hp / 100, .15, 1);
     if ((warnT -= dt) <= 0) $('banner').className = '';
   }
   function frame(now) {
@@ -131,7 +146,7 @@
     const old = load(0); if (old && old.won) prog.cleared = Math.max(prog.cleared, 1); // 追加前にクリアした人も進める
     const s = (snap && snap.v === 1 && snap) || load(prog.stage); newGame(s, prog.stage); stageUI(); View.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; snapCam();
     let ok = false; try { ok = GLR.init($('gl')); } catch (e) { console.error(e); }
-    if (!ok) { $('lead').textContent = 'この端末のブラウザはWebGL2に対応していないため、遊べません。'; $('start').hidden = true; return; }
+    if (!ok) { $('lead').textContent = 'ごめんね。この スマホや パソコンでは あそべないよ。'; $('start').hidden = true; return; }
     addEventListener('resize', resize); resize(); requestAnimationFrame(frame);
   };
   const hot = window.claude?.hot; hot?.snapshot?.(() => saveData());

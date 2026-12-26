@@ -313,8 +313,8 @@ function drawOverlay(c, W, H, dt) {
   for (const g of activeGrills()) if (g.raw > 6) { const [x, y] = GLR.project(g.x, 1.2, g.z); text(FOOD[g.in][0] + ' ' + g.raw, x, y - 12, 13); }
   const p = G.player, cap = capacity();
   if (!p.frozen && p.hp < 99) { const [x, y] = GLR.project(p.x, 2.5, p.z); box(x - 26, y, 52, 9, 5, '#1c3350'); box(x - 24, y + 2, 48 * p.hp / 100, 5, 3, p.hp < 35 ? '#ff5147' : '#59c8ff'); }
-  if (Object.keys(p.bag).some(k => p.bag[k] >= cap)) { const [x, y] = GLR.project(p.x, 2.9, p.z); text('MAX', x, y - 10, 16, '#ffd34d'); }
-  if (!lit() && G.everLit) { const [x, y] = GLR.project(0, 2.4, 0); text('火が消えた!', x, y, 18, '#ffb0a8'); }
+  if (Object.keys(p.bag).some(k => p.bag[k] >= cap)) { const [x, y] = GLR.project(p.x, 2.9, p.z); text('いっぱい', x, y - 10, 16, '#ffd34d'); }
+  if (!lit() && G.everLit) { const [x, y] = GLR.project(0, 2.4, 0); text('ひが きえた!', x, y, 18, '#ffb0a8'); }
   for (const t of View.texts) { t.t += dt * 1.1; const [x, y] = GLR.project(t.x, t.y + t.t * 1.6, t.z); c.globalAlpha = clamp((1 - t.t) * 2.5, 0, 1); text(t.text, x, y, t.size * (t.t < .12 ? .6 + t.t * 5 : 1.1), t.color); }
   c.globalAlpha = 1; View.texts = View.texts.filter(t => t.t < 1);
   if (G.boss) { const w = Math.min(320, W - 60), x = W / 2 - w / 2, y = View.top + 138; text(stage().boss.name, W / 2, y - 14, 17); box(x, y, w, 16, 8, '#0d1c30'); box(x + 3, y + 3, (w - 6) * Math.max(0, G.boss.hp) / CFG[G.boss.kind].hp, 10, 5, '#ff5147'); }

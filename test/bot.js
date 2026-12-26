@@ -67,6 +67,13 @@ const warmed = w.hp > 90; w.hp = 90; w.x = 0; w.z = 6;
 addHazard(0, 9, 1.8, 0.1, 16, 'rock'); for (let i = 0; i < 6; i++) update(1 / 30); const missed = w.hp > 88;
 addHazard(0, 6, 1.8, 0.1, 16, 'rock'); for (let i = 0; i < 6; i++) update(1 / 30);
 if (!warmed || !missed || w.hp > 75) { ok = false; console.log('温泉・落下物NG', warmed, missed, w.hp); }
+// 幼児向け:画面に出る文字に漢字を使わない(コメントと検索用の説明文は対象外)
+for (const f of ['index.html', 'js/config.js', 'js/game.js', 'js/view.js', 'js/main.js']) {
+  let text = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  text = f.endsWith('.html') ? text.replace(/<meta[^>]*>/g, '') : text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '');
+  const kanji = text.match(/.{0,8}[\u3400-\u9fff々].{0,8}/g);
+  if (kanji) { ok = false; console.log('漢字が残っています', f, kanji); }
+}
 process.exit(ok ? 0 : 1);
 
 }
