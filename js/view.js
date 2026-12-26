@@ -1,0 +1,278 @@
+// 見た目:3Dモデルの組み立て、エフェクト、ラベル
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const K = {
+  bark: hex('#7a5236'), wood: hex('#b9824f'), cut: hex('#e8c08a'), pine: hex('#2f7d67'), pine2: hex('#3c9478'), snow: hex('#f6faff'),
+  stone: hex('#7f8896'), dark: hex('#3b3f4c'), iron: hex('#565d6c'), skin: hex('#ffd0a8'), red: hex('#e2483d'), fur: hex('#fff3e2'), pants: hex('#38507a'),
+  boot: hex('#5a3a28'), raw: hex('#f0686c'), fat: hex('#ffd9d6'), cooked: hex('#a3562a'), glaze: hex('#c97a35'), cash: hex('#54b863'), cash2: hex('#dff5d2'),
+  deer: hex('#b67c4c'), belly: hex('#f0dcc0'), antler: hex('#ead9bd'), bear: hex('#f4f1ea'), bear2: hex('#d9d3c8'), ice: hex('#9fdcff'),
+  fire: hex('#ff7a1c'), fire2: hex('#ffc936'), white: [1, 1, 1], orange: hex('#ff9d2e'), black: hex('#22242c'), blue: hex('#2f7fd6'), fish: hex('#5b9fd8'), fish2: hex('#dff0fb'), broth: hex('#f0a04a'), deep: hex('#123a5e'), wolf: hex('#7d8799'), wolf2: hex('#dfe4ec'), green: hex('#4c9a5b'), violet: hex('#8a63c9'),
+};
+const COATS = ['#4f8fd0', '#d98a3a', '#7b6bc4', '#4fa58c', '#c75b7a', '#8c8f5a'].map(hex);
+const View = { t: 0, parts: [], texts: [], flakes: [], cam: { x: 0, y: 0, z: 3 }, shake: 0, storm: 0, top: 0, pop: {} };
+const { at, part } = GLR;
+
+function burst(x, y, z, col, n, sp = 3, size = 0.16, e = 0, up = 3) {
+  for (let i = 0; i < n && View.parts.length < 350; i++) {
+    const a = rand(0, 6.28), s = rand(0.3, 1) * sp;
+    View.parts.push({ x, y, z, vx: Math.cos(a) * s, vy: rand(0.5, 1) * up, vz: Math.sin(a) * s, life: 1, k: rand(1.2, 2.2), col, size: size * rand(0.6, 1.3), e, g: e ? 1 : 9 });
+  }
+}
+function floatText(text, x, y, z, color, size = 20) { View.texts.push({ text, x, y, z, color, size, t: 0 }); }
+
+/* ---- モデル ---- */
+function item(type, x, y, z, ry = 0, s = 1) { // 現在の at() からの相対位置
+  if (type === 'log') { part('cyl', x, y, z, .24 * s, .8 * s, .24 * s, K.wood, 0, 0, ry, 1.5708); part('cyl', x, y, z, .17 * s, .82 * s, .17 * s, K.cut, .1, 0, ry, 1.5708); }
+  else if (type === 'cash') { part('box', x, y, z, .58 * s, .12 * s, .34 * s, K.cash, .15, 0, ry); part('box', x, y, z, .16 * s, .13 * s, .35 * s, K.cash2, .2, 0, ry); }
+  else if (type === 'fish') { part('sph', x, y, z, .74 * s, .24 * s, .34 * s, K.fish, .1, 0, ry); part('sph', x, y - .03 * s, z, .62 * s, .22 * s, .28 * s, K.fish2, .1, 0, ry); part('cone', x - Math.cos(ry) * .42 * s, y, z + Math.sin(ry) * .42 * s, .34 * s, .3 * s, .08 * s, K.fish, .1, 0, ry, -1.5708); }
+  else if (type === 'soup') { part('cyl', x, y, z, .56 * s, .22 * s, .56 * s, K.bark, .05); part('cyl', x, y + .1 * s, z, .46 * s, .06 * s, .46 * s, K.broth, .3); part('box', x + .08 * s, y + .13 * s, z, .14 * s, .05 * s, .12 * s, K.fish2, .3); }
+  else if (type === 'arrow') part('box', x, y, z, .1, .1, .9, K.wood, .2, 0, ry);
+  else {
+    const c = type === 'raw' ? K.raw : K.cooked;
+    part('sph', x, y, z, .56 * s, .26 * s, .4 * s, c, .08, 0, ry); part('sph', x, y + .04 * s, z, .36 * s, .24 * s, .24 * s, type === 'raw' ? K.fat : K.glaze, .12, 0, ry);
+    part('cyl', x, y, z, .1 * s, .78 * s, .1 * s, K.fur, .1, 0, ry, 1.5708);
+  }
+}
+function person(e, o) {
+  const run = e.moving ? 1 : 0, ph = e.walk * 3.2, sw = Math.sin(ph) * .8 * run, bob = Math.abs(Math.sin(ph)) * .08 * run + Math.sin(View.t * 3 + e.x) * .012;
+  at(e.x, bob + (o.y || 0), e.z, e.dir, o.s || 1);
+  part('box', -.17, .46, 0, .24, .46, .28, o.pants, 0, sw, 0, 0, -.2); part('box', .17, .46, 0, .24, .46, .28, o.pants, 0, -sw, 0, 0, -.2);
+  part('box', -.17, .46, 0, .27, .16, .38, K.boot, 0, sw, 0, 0, -.38); part('box', .17, .46, 0, .27, .16, .38, K.boot, 0, -sw, 0, 0, -.38);
+  part('cyl', 0, .8, 0, .74, .66, .58, o.coat); part('cyl', 0, .52, 0, .8, .12, .64, K.fur);
+  part('sph', 0, 1.14, 0, .7, .26, .6, K.fur);
+  part('sph', 0, 1.42, 0, .62, .6, .58, o.skin); part('sph', 0, 1.5, -.05, .7, .62, .62, o.coat);
+  part('cyl', 0, 1.6, 0, .72, .14, .66, K.fur, 0, -.15); part('sph', 0, 1.86, -.06, .2, .2, .2, K.fur);
+  part('sph', -.12, 1.4, .27, .08, .11, .05, K.black); part('sph', .12, 1.4, .27, .08, .11, .05, K.black); part('sph', 0, 1.33, .3, .09, .08, .08, o.nose || o.skin);
+  const hold = o.hold ? -1.2 : 0, atk = e.swing > 0 ? -2.6 * Math.sin(e.swing * 3.14) : 0;
+  part('box', -.44, 1.02, 0, .2, .52, .24, o.coat, 0, hold || -sw, 0, -.15, -.2); part('sph', -.44, 1.02, 0, .22, .2, .22, K.fur, 0, hold || -sw, 0, -.15, -.48);
+  const ra = atk || hold || sw;
+  part('box', .44, 1.02, 0, .2, .52, .24, o.coat, 0, ra, 0, .15, -.2); part('sph', .44, 1.02, 0, .22, .2, .22, K.fur, 0, ra, 0, .15, -.48);
+  if (o.tool && !o.hold) { // 手の先に斧
+    const a = ra + 1.3, hy = 1.02 - Math.cos(ra) * .48, hz = -Math.sin(ra) * .48, L = o.big ? 1.25 : 1;
+    part('cyl', .5, hy, hz, .08, .9 * L, .08, K.bark, 0, a, 0, 0, .3);
+    part('box', .5, hy, hz, .1, .3 * L, .42 * L, o.blade, .1, a, 0, 0, .68 * L);
+  }
+}
+function backpack(p, base = .75) { // 種類ごとに列を分けて背中に積む
+  const cols = Object.keys(p.bag).filter(k => p.bag[k] > 0);
+  cols.forEach((k, c) => {
+    const n = Math.min(p.bag[k], 35), z = -.5 - c * .46, h = Math.min(k === 'log' ? .23 : .25, 4.2 / n), lean = (p.moving ? .006 : .001);
+    for (let i = 0; i < n; i++) item(k, Math.sin(View.t * 5 + i * .25) * i * .003, base + i * h, z - i * i * lean * .35, 0, .92);
+  });
+}
+function tree(t) {
+  const wob = t.shake > 0 ? Math.sin(t.shake * 50) * t.shake * .25 : 0;
+  if (t.dead) {
+    at(t.x, 0, t.z); part('cyl', 0, .16, 0, .52, .32, .52, K.bark); part('cyl', 0, .33, 0, .44, .03, .44, K.cut);
+    if (t.fall > .7) return;
+    at(t.x, .2, t.z, t.ry, t.s * (1 - Math.max(0, t.fall - .45) * 4), Math.min(1.5, t.fall * t.fall * 6));
+  } else at(t.x, 0, t.z, t.ry, t.s * (.2 + .8 * t.grow), wob);
+  part('cyl', 0, .5, 0, .42, 1, .42, K.bark);
+  part('cone', 0, 1.35, 0, 2.1, 1.5, 2.1, K.pine); part('cone', 0, 2.15, 0, 1.65, 1.35, 1.65, K.pine2); part('cone', 0, 2.95, 0, 1.15, 1.2, 1.15, K.pine);
+  for (const [y, w, h, f] of [[1.35, 2.1, 1.5, .84], [2.15, 1.65, 1.35, .82], [2.95, 1.15, 1.2, .75]]) part('cone', 0, y + h / 2 - h * f / 2 + .05, 0, w * f * 1.04, h * f, w * f * 1.04, K.snow, 0, 0, .3);
+}
+function deer(d) {
+  if (d.dead) return;
+  const sw = d.moving ? Math.sin(d.walk * 5) * .6 : 0, c = d.hit > 0 ? K.white : K.deer, e = d.hit > 0 ? .8 : 0;
+  at(d.x, d.moving ? Math.abs(Math.sin(d.walk * 5)) * .08 : 0, d.z, d.dir, 1.05);
+  for (const [x, z, s] of [[-.18, .35, 1], [.18, .35, -1], [-.18, -.35, -1], [.18, -.35, 1]]) part('box', x, .62, z, .13, .62, .13, c, e, sw * s, 0, 0, -.3);
+  part('sph', 0, .82, 0, .62, .6, 1.15, c, e); part('sph', 0, .72, 0, .5, .5, .9, K.belly); part('sph', 0, .95, -.58, .2, .22, .2, K.snow);
+  part('cyl', 0, 1.1, .48, .26, .6, .28, c, e, .5); part('sph', 0, 1.42, .66, .36, .36, .52, c, e); part('sph', 0, 1.36, .9, .17, .15, .14, K.black);
+  for (const s of [-1, 1]) {
+    part('sph', s * .15, 1.48, .76, .07, .09, .07, K.black); part('sph', s * .25, 1.56, .52, .22, .12, .1, c, e);
+    part('cyl', s * .14, 1.55, .55, .06, .6, .06, K.antler, 0, -.2, 0, -s * .5, .3); part('cyl', s * .3, 1.85, .5, .05, .34, .05, K.antler, 0, .7, 0, s * .2, .15);
+  }
+}
+function bear(b, size = 1.25) {
+  if (b.dead) return;
+  const sw = b.moving ? Math.sin(b.walk * 2.6) * .6 : 0, c = b.hit > 0 ? K.red : K.bear, e = b.hit > 0 ? .5 : .06, up = b.swing || 0;
+  at(b.x, 0, b.z, b.dir, size, -up * .35);
+  for (const [x, z, s] of [[-.36, .5, 1], [.36, .5, -1], [-.36, -.5, -1], [.36, -.5, 1]]) { part('cyl', x, .58, z, .38, .62, .4, c, e, sw * s - (z > 0 ? up : 0), 0, 0, -.28); }
+  part('sph', 0, .98, -.1, 1.2, 1.1, 1.75, c, e); part('sph', 0, 1.05, .6, .95, .9, .85, c, e);
+  part('sph', 0, 1.25, 1.02, .74, .68, .68, c, e); part('sph', 0, 1.14, 1.34, .36, .3, .38, K.bear2); part('sph', 0, 1.2, 1.5, .16, .13, .12, K.black);
+  for (const s of [-1, 1]) { part('sph', s * .27, 1.56, .92, .22, .22, .14, K.bear2); part('sph', s * .17, 1.34, 1.31, .08, .1, .07, b.raid ? K.red : K.black, b.raid ? 1 : 0); }
+}
+function furnace() {
+  const lv = fireLv(), s = 1 + lv * .22, f = clamp(G.fuel / (CFG.fire.max[lv] * .5), 0, 1);
+  at(0, 0, 0, 0, s);
+  for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; part('sph', Math.cos(a) * 1.12, .16, Math.sin(a) * 1.12, .56, .46, .5, K.stone, 0, 0, a); }
+  part('cyl', 0, .06, 0, 2.1, .12, 2.1, K.dark, lit() ? .1 : 0);
+  for (let i = 0; i < 5; i++) part('cyl', 0, .3, 0, .22, 1.7, .22, K.bark, 0, 1.15, i * 1.257);
+  if (lv) for (const x of [-1, 1]) { part('cyl', x * 1.35, 1.1, 0, .16, 2.2, .16, K.iron); if (lv < 2) part('sph', x * 1.35, 2.25, 0, .24, .24, .24, K.orange, .5); }
+  if (lv === 1) part('cyl', 0, 2.2, 0, .1, 2.7, .1, K.iron, 0, 0, 0, 1.5708);
+  if (lv === 2) for (let i = 0; i < 4; i++) { const a = i * 1.5708 + .785; part('cyl', Math.cos(a) * 1.35, 1.3, Math.sin(a) * 1.35, .2, 2.6, .2, K.iron); part('cone', Math.cos(a) * 1.35, 2.75, Math.sin(a) * 1.35, .4, .5, .4, K.fire2, .9); }
+  if (lit()) {
+    const h = .55 + f * .85, t = View.t;
+    for (let i = 0; i < 6; i++) {
+      const a = i * 1.05 + t * .7, w = 1 + Math.sin(t * 11 + i * 2) * .18;
+      part('cone', Math.cos(a) * .42, .25 + .55 * h * w, Math.sin(a) * .42, .62, 1.25 * h * w, .62, K.fire, 1, Math.sin(t * 6 + i) * .1);
+    }
+    part('cone', 0, .3 + .9 * h, 0, .9, 1.9 * h * (1 + Math.sin(t * 13) * .1), .9, K.fire2, 1);
+    part('cone', 0, .3 + .55 * h, 0, .5, 1.2 * h, .5, K.white, 1);
+    if (Math.random() < .3 + f * .3) View.parts.push({ x: rand(-.4, .4), y: 1.4 * s, z: rand(-.4, .4), vx: rand(-.5, .5), vy: rand(2, 4), vz: rand(-.5, .5), life: 1, k: .8, col: Math.random() < .5 ? K.fire2 : K.fire, size: rand(.06, .14), e: 1, g: -.5 });
+  }
+}
+function grill(g) {
+  if (g.in === 'fish') return pot(g);
+  const pop = View.pop[g.id] || 0; at(g.x, 0, g.z, 0, 1 + pop * .3);
+  for (const [x, z] of [[-.6, -.4], [.6, -.4], [-.6, .4], [.6, .4]]) part('cyl', x, .3, z, .13, .6, .13, K.iron);
+  part('box', 0, .62, 0, 1.6, .3, 1.15, K.dark); const hot = lit() && g.raw > 0;
+  part('box', 0, .78, 0, 1.45, .04, 1, hot ? K.fire : K.iron, hot ? .9 : 0);
+  for (let k = -3; k <= 3; k++) part('box', k * .2, .83, 0, .05, .05, 1.1, K.stone);
+  for (let k = 0; k < Math.min(6, g.raw); k++) item('raw', -.45 + (k % 3) * .45, .95, k < 3 ? -.25 : .25, .3, .8);
+  if (hot && Math.random() < .12) View.parts.push({ x: g.x + rand(-.5, .5), y: 1.1, z: g.z, vx: 0, vy: 1.2, vz: 0, life: 1, k: .9, col: K.snow, size: .18, e: .5, g: -.3 });
+  part('box', 1.25, .32, 0, .75, .64, 1, K.wood); part('box', 1.25, .66, 0, .85, .06, 1.1, K.cut); // 焼き上がり台
+  for (let k = 0; k < Math.min(12, g.cooked); k++) item('cooked', 1.25, .8 + (k >> 1) * .24, k % 2 ? .24 : -.24, .1, .85);
+}
+function counter() {
+  at(COUNTER.x, 0, COUNTER.z);
+  part('box', 0, .45, 0, 2.5, .9, 1, K.wood); part('box', 0, .93, 0, 2.7, .12, 1.2, K.cut);
+  for (let k = -2; k <= 2; k++) part('box', k * .5, .45, .51, .05, .8, .03, K.bark);
+  for (const x of [-1.25, 1.25]) part('cyl', x, 1.5, -.7, .12, 3, .12, K.bark);
+  for (let k = 0; k < 6; k++) part('box', -1.25 + k * .5, 2.95, -.75, .5, .1, 1.1, k % 2 ? K.fur : K.red, 0, .35);
+  if (G.stage) for (let k = 0; k < 8; k++) { if (k < G.stock.cooked) item('cooked', -.95 + (k % 2) * .5, 1.12 + (k >> 1) * .24, 0, 1.2, .85); if (k < G.stock.soup) item('soup', .4 + (k % 2) * .55, 1.12 + (k >> 1) * .24, 0, 0, .9); }
+  else for (let k = 0; k < Math.min(16, G.stock.cooked); k++) item('cooked', -.85 + (k % 4) * .57, 1.12 + (k >> 2) * .24, 0, 1.2, .85);
+  at(CASH.x, 0, CASH.z); part('box', 0, .05, 0, 1.5, .1, 1.3, K.bark);
+  const n = Math.min(72, Math.ceil(G.cash / 5));
+  for (let k = 0; k < n; k++) item('cash', -.33 + (k % 2) * .66, .17 + (k / 6 | 0) * .13, -.4 + ((k >> 1) % 3) * .4);
+}
+function pot(g) {
+  const p = View.pop[g.id] || 0, hot = lit() && g.raw > 0; at(g.x, 0, g.z, 0, 1 + p * .3);
+  for (let i = 0; i < 6; i++) { const a = i * 1.047; part('sph', Math.cos(a) * .62, .14, Math.sin(a) * .62, .36, .3, .34, K.stone); }
+  if (hot) for (let i = 0; i < 4; i++) part('cone', Math.cos(i * 1.6) * .3, .3, Math.sin(i * 1.6) * .3, .3, .5 + Math.sin(View.t * 12 + i) * .12, .3, K.fire, 1);
+  part('sph', 0, .82, 0, 1.45, 1.1, 1.45, K.dark); part('cyl', 0, 1.2, 0, 1.36, .14, 1.36, K.iron); part('cyl', 0, 1.24, 0, 1.16, .1, 1.16, K.broth, hot ? .35 : .1);
+  for (let k = 0; k < Math.min(4, g.raw); k++) item('fish', Math.cos(k * 1.57 + View.t) * .3, 1.33, Math.sin(k * 1.57 + View.t) * .3, k * 1.57 + View.t, .6);
+  if (hot && Math.random() < .15) View.parts.push({ x: g.x + rand(-.4, .4), y: 1.5, z: g.z, vx: 0, vy: 1.3, vz: 0, life: 1, k: .8, col: K.snow, size: .22, e: .5, g: -.3 });
+  at(g.x, 0, g.z); part('box', 1.35, .32, 0, .75, .64, 1, K.wood); part('box', 1.35, .66, 0, .85, .06, 1.1, K.cut);
+  for (let k = 0; k < Math.min(12, g.cooked); k++) item('soup', 1.35, .82 + (k >> 1) * .24, k % 2 ? .26 : -.26, 0, .85);
+}
+function hole(h) {
+  const j = h.shake > 0 ? h.shake * .4 : 0; at(h.x, 0, h.z);
+  part('cyl', 0, .03, 0, 1.75, .08, 1.75, K.snow, .1); part('cyl', 0, .05, 0, 1.35 + j, .08, 1.35 + j, h.dead ? K.ice : K.deep, .15);
+  if (!h.dead) for (let i = 0; i < 2; i++) { const a = View.t * (1 + i * .3) + i * 3 + h.x; part('sph', Math.cos(a) * .32, .09, Math.sin(a) * .32, .16, .05, .46, K.fish, .1, 0, -a); }
+}
+function wolf(b) {
+  if (b.dead) return;
+  const sw = b.moving ? Math.sin(b.walk * 3.4) * .8 : 0, c = b.hit > 0 ? K.white : K.wolf, e = b.hit > 0 ? .8 : .05, up = b.swing || 0;
+  at(b.x, b.moving ? Math.abs(Math.sin(b.walk * 3.4)) * .1 : 0, b.z, b.dir, 1.05, -up * .4);
+  for (const [x, z, s] of [[-.2, .42, 1], [.2, .42, -1], [-.2, -.42, -1], [.2, -.42, 1]]) part('box', x, .56, z, .16, .58, .17, c, e, sw * s, 0, 0, -.28);
+  part('sph', 0, .78, 0, .62, .6, 1.3, c, e); part('sph', 0, .84, .36, .66, .68, .66, K.wolf2); part('cone', 0, .92, -.8, .24, .75, .24, c, e, -1.9);
+  part('sph', 0, 1.12, .72, .48, .46, .5, c, e); part('box', 0, 1.02, 1.02, .2, .18, .36, K.wolf2); part('sph', 0, 1.09, 1.2, .1, .09, .09, K.black);
+  for (const s of [-1, 1]) { part('cone', s * .15, 1.42, .64, .17, .3, .12, c, e); part('sph', s * .12, 1.2, .93, .08, .08, .06, K.fire2, 1); }
+}
+function boss(b) {
+  if (b.dead) return;
+  const C = CFG.boss;
+  if (b.slam > 0) { // 攻撃範囲の予告
+    const k = 1 - b.slam / C.slamWait; at(b.x, 0, b.z);
+    part('cyl', 0, .05, 0, C.slamR * 2, .06, C.slamR * 2, hex('#ff8a80'), .7); part('cyl', 0, .07, 0, C.slamR * 2 * k, .06, C.slamR * 2 * k, K.red, .9);
+  }
+  bear({ ...b, raid: true, swing: b.slam > 0 ? 1.5 : b.swing }, 2.5);
+  for (let i = 0; i < 5; i++) part('cone', 0, 1.62 - i * .05, .5 - i * .36, .3, .8 - i * .06, .3, K.ice, .45, -.35);
+  for (const s of [-1, 1]) { part('cone', s * .5, 1.5, .1, .26, .7, .26, K.ice, .45, 0, 0, -s * .6); part('cone', s * .12, .95, 1.5, .08, .3, .08, K.white, .4, 3.1416); }
+}
+function hut(p) {
+  at(HUT.x, 0, HUT.z, .35, 1 + p * .3);
+  part('box', 0, .95, 0, 3, 1.9, 2.5, K.wood); for (let i = 0; i < 4; i++) part('box', 0, .3 + i * .45, 0, 3.08, .08, 2.58, K.bark);
+  part('box', -.85, 2.35, 0, 2.15, .18, 3, K.red, 0, 0, 0, .65); part('box', .85, 2.35, 0, 2.15, .18, 3, K.red, 0, 0, 0, -.65);
+  part('box', -.9, 2.46, 0, 1.9, .14, 2.8, K.snow, 0, 0, 0, .65); part('box', .9, 2.46, 0, 1.9, .14, 2.8, K.snow, 0, 0, 0, -.65);
+  part('box', 0, 2.2, 0, 1.4, .8, 2.4, K.wood); part('box', -.5, .7, 1.28, .8, 1.35, .08, K.bark); part('box', .7, 1.1, 1.28, .7, .6, .08, K.fire2, .9);
+}
+function tower(w) {
+  const p = View.pop[w.id] || 0; at(w.x, 0, w.z, 0, 1 + p * .3);
+  for (const [x, z] of [[-.7, -.7], [.7, -.7], [-.7, .7], [.7, .7]]) part('cyl', x, 1.7, z, .18, 3.4, .18, K.bark);
+  for (let i = 0; i < 3; i++) part('box', 0, .7 + i, .7, 1.5, .1, .1, K.wood, 0, 0, 0, i % 2 ? .5 : -.5);
+  part('box', 0, 3.4, 0, 2, .16, 2, K.wood); for (const s of [-1, 1]) { part('box', s * .95, 3.75, 0, .1, .5, 2, K.cut); part('box', 0, 3.75, s * .95, 2, .5, .1, K.cut); }
+  part('cyl', .8, 4.9, -.8, .08, 2.6, .08, K.bark); part('box', .4, 5.9, -.8, .8, .5, .05, K.red);
+  person({ x: w.x, z: w.z, dir: 0, walk: 0, moving: false, swing: 0 }, { coat: K.violet, pants: K.pants, skin: K.skin, y: 3.48 });
+}
+
+function drawWorld(dt) {
+  const f = View.cam, near = (o, m = 0) => Math.abs(o.x - f.x) < View.hw + 3 + m && o.z - f.z < 14 + m && o.z - f.z > -24 - m;
+  at(0, 0, 0); part('box', 0, -.05, 0, 160, .1, 160, K.white, -1);
+  for (const t of G.trees) if (near(t)) tree(t);
+  for (const d of G.deer) if (near(d)) deer(d);
+  for (const h of G.holes) if (near(h)) hole(h);
+  for (const b of G.bears) if (near(b, 3)) ({ bear, wolf, boss })[b.kind](b);
+  furnace(); activeGrills().forEach(grill); counter();
+  if (has('hut')) hut(View.pop.hut || 0);
+  activeTowers().forEach(tower);
+  for (const pad of openPads()) {
+    const fill = (G.paid[pad.id] || 0) / pad.cost, can = G.money > 0 ? .5 + Math.sin(View.t * 4) * .2 : .2;
+    at(pad.x, 0, pad.z); part('box', 0, .03, 0, 2.4, .06, 2.4, K.white, .5); part('box', 0, .05, 0, 2.16, .06, 2.16, hex('#3f6ea8'), can * .6);
+    if (fill > 0) part('box', 0, .07, 1.08 - 1.08 * fill, 2.16, .06, 2.16 * fill, K.cash, .5);
+  }
+  const p = G.player;
+  person(p, { coat: p.frozen > 0 ? K.ice : K.red, pants: K.pants, skin: p.frozen > 0 ? K.ice : K.skin, tool: true, blade: [K.stone, hex('#cfd8e6'), K.fire2][levelOf('axe1', 'axe2')], big: has('axe2') });
+  backpack(p);
+  if (p.frozen > 0) { at(p.x, 0, p.z, .4); for (let i = 0; i < 6; i++) part('box', Math.cos(i) * .5, .35, Math.sin(i) * .5, .5, .8 + i % 3 * .3, .5, K.ice, .3, .2, i); }
+  for (const w of G.workers) {
+    person(w, { coat: { lumber: K.green, hunter: K.orange, server: K.white, fisher: K.blue }[w.job], pants: K.pants, skin: K.skin, tool: w.job !== 'server', blade: K.stone, hold: w.job === 'server' && w.bag.cooked + w.bag.soup > 0 });
+    if (w.job === 'server') for (let i = 0; i < w.bag.cooked + w.bag.soup; i++) item(i < w.bag.cooked ? 'cooked' : 'soup', 0, 1 + i * .2, .62, 0, .8); else backpack(w);
+  }
+  for (const c of G.customers) {
+    const k = 1 - c.warm; person(c, { coat: mix(COATS[c.look], K.ice, k * .55), pants: mix(K.pants, K.ice, k * .4), skin: mix(K.skin, K.ice, k * .7), hold: c.got > 0 });
+    if (c.got) item(c.type, 0, 1, .6, 0, .9);
+  }
+  for (const d of G.drops) { const k = Math.min(1, d.t / .45); at(d.ox + (d.x - d.ox) * k, .2 + Math.sin(k * 3.14) * 1.2 + (k === 1 ? Math.sin(View.t * 4 + d.x) * .06 : 0), d.oz + (d.z - d.oz) * k); item(d.type, 0, 0, 0, d.x * 5); }
+  for (const l of G.flyers) {
+    const k = l.t, y1 = l.to.y ?? 1.4; at(l.x + (l.to.x - l.x) * k, l.y + (y1 - l.y) * k + (l.type === 'arrow' ? 0 : Math.sin(k * 3.14) * 1.1), l.z + (l.to.z - l.z) * k, l.type === 'arrow' ? Math.atan2(l.to.x - l.x, l.to.z - l.z) : l.spin + k * 5); item(l.type, 0, 0, 0);
+  }
+  for (const q of View.parts) {
+    q.life -= dt * q.k; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.vy -= q.g * dt; if (q.y < .05) { q.y = .05; q.vx *= .8; q.vz *= .8; }
+    if (q.life > 0) { at(q.x, q.y, q.z, q.life * 4); part('box', 0, 0, 0, q.size * q.life + .02, q.size * q.life + .02, q.size * q.life + .02, q.col, q.e); }
+  }
+  View.parts = View.parts.filter(q => q.life > 0);
+  // 案内の矢印:目的地の上と、足もとの向き
+  const g = View.guide;
+  if (g && !p.frozen) {
+    const y = 2.9 + Math.sin(View.t * 6) * .25 + (g.o === FURNACE ? 1.2 : g.o === COUNTER ? .9 : 0) + (g.o.type === 'log' ? 1.6 : g.o === G.boss ? 3.4 : 0);
+    at(g.x, y, g.z, View.t * 2); part('cone', 0, 0, 0, .8, .8, .8, K.fire2, .8, 3.1416); part('cyl', 0, .65, 0, .34, .6, .34, K.fire2, .8);
+    if (dist(g, p) > 4) { const a = Math.atan2(g.x - p.x, g.z - p.z), r = 1.3 + Math.sin(View.t * 6) * .12; at(p.x + Math.sin(a) * r, .12, p.z + Math.cos(a) * r, a); part('cone', 0, 0, 0, .55, .6, .12, K.fire2, .8, 1.5708); }
+  }
+}
+
+/* ---- 2Dオーバーレイ(ラベル・ゲージ・雪) ---- */
+function drawOverlay(c, W, H, dt) {
+  c.clearRect(0, 0, W, H); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+  const font = (s, w = 900) => { c.font = `${w} ${s}px "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif`; };
+  const text = (s, x, y, size, fill = '#fff', line = '#1c3350') => { font(size); c.strokeStyle = line; c.lineWidth = size / 4.5; c.strokeText(s, x, y); c.fillStyle = fill; c.fillText(s, x, y); };
+  const box = (x, y, w, h, r, col) => { c.fillStyle = col; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
+  for (const p of openPads()) {
+    const [x, y] = GLR.project(p.x, .1, p.z); if (x < -80 || x > W + 80 || y < -50 || y > H + 50) continue;
+    font(25); c.fillStyle = '#fff'; c.fillText(p.icon, x, y - 9);
+    text('$' + (p.cost - (G.paid[p.id] || 0)), x, y + 15, 17, '#c9ff9a'); text(p.name, x, y + 38, 13);
+  }
+  for (const q of G.customers) if (!q.done && !q.moving && (q.front || G.stage && dist(q, G.player) < 8)) {
+    const [x, y] = GLR.project(q.x, 2.5, q.z); box(x - 29, y - 17, 58, 32, 12, '#fff'); c.beginPath(); c.moveTo(x - 6, y + 14); c.lineTo(x + 6, y + 14); c.lineTo(x, y + 22); c.fill();
+    font(17); c.fillStyle = '#24344d'; c.fillText((q.type === 'soup' ? '🍲' : '🍖') + (q.want - q.got), x, y);
+  }
+  for (const b of G.bears) if (!b.dead && b !== G.boss && (b.hp < CFG[b.kind].hp || dist(b, G.player) < 7)) { const [x, y] = GLR.project(b.x, 3, b.z); box(x - 24, y, 48, 7, 4, '#1c3350'); box(x - 22.5, y + 1.5, 45 * Math.max(0, b.hp) / CFG[b.kind].hp, 4, 2, '#ff5147'); }
+  for (const d of G.deer) if (!d.dead && d.hp < CFG.deer.hp) { const [x, y] = GLR.project(d.x, 2.5, d.z); box(x - 18, y, 36, 6, 3, '#1c3350'); box(x - 17, y + 1, 34 * Math.max(0, d.hp) / CFG.deer.hp, 4, 2, '#ffb02e'); }
+  for (const g of activeGrills()) if (g.raw > 6) { const [x, y] = GLR.project(g.x, 1.2, g.z); text((g.in === 'fish' ? '魚 ' : '生肉 ') + g.raw, x, y - 12, 13); }
+  const p = G.player, cap = capacity();
+  if (!p.frozen && p.hp < 99) { const [x, y] = GLR.project(p.x, 2.5, p.z); box(x - 26, y, 52, 9, 5, '#1c3350'); box(x - 24, y + 2, 48 * p.hp / 100, 5, 3, p.hp < 35 ? '#ff5147' : '#59c8ff'); }
+  if (Object.keys(p.bag).some(k => p.bag[k] >= cap)) { const [x, y] = GLR.project(p.x, 2.9, p.z); text('MAX', x, y - 10, 16, '#ffd34d'); }
+  if (!lit() && G.everLit) { const [x, y] = GLR.project(0, 2.4, 0); text('火が消えた!', x, y, 18, '#ffb0a8'); }
+  for (const t of View.texts) { t.t += dt * 1.1; const [x, y] = GLR.project(t.x, t.y + t.t * 1.6, t.z); c.globalAlpha = clamp((1 - t.t) * 2.5, 0, 1); text(t.text, x, y, t.size * (t.t < .12 ? .6 + t.t * 5 : 1.1), t.color); }
+  c.globalAlpha = 1; View.texts = View.texts.filter(t => t.t < 1);
+  if (G.boss) { const w = Math.min(320, W - 60), x = W / 2 - w / 2, y = View.top + 138; text('氷牙の大熊', W / 2, y - 14, 17); box(x, y, w, 16, 8, '#0d1c30'); box(x + 3, y + 3, (w - 6) * Math.max(0, G.boss.hp) / CFG.boss.hp, 10, 5, '#ff5147'); }
+  // 雪
+  const n = View.calm ? 25 : 70 + View.storm * 190, wind = 25 + View.storm * 420; while (View.flakes.length < 260) View.flakes.push({ x: Math.random(), y: Math.random(), s: rand(1, 3.2), p: rand(0, 6) });
+  c.fillStyle = 'rgba(255,255,255,.85)'; c.beginPath();
+  View.flakes.forEach((k, i) => {
+    k.y += (30 + k.s * 22) * (1 + View.storm * 2) * dt / H; k.x += (wind * k.s * .4 + Math.sin(View.t + k.p) * 12) * dt / W; if (k.y > 1) k.y = 0; if (k.x > 1) k.x = 0;
+    if (i < n) { c.moveTo(k.x * W + k.s, k.y * H); c.arc(k.x * W, k.y * H, k.s, 0, 6.28); }
+  }); c.fill();
+}
+
+function drawFrame(ctx, W, H, dt) {
+  View.t += dt; const f = View.cam, p = G.player, k = Math.min(1, dt * 6);
+  f.x += (p.x - f.x) * k; f.z += (p.z - .5 - f.z) * k; View.shake = Math.max(0, View.shake - dt * 2.5);
+  View.storm += ((G.bliz.on ? 1 : 0) - View.storm) * Math.min(1, dt * 1.2);
+  for (const i in View.pop) View.pop[i] = Math.max(0, View.pop[i] - dt * 2.5);
+  const asp = W / H, fov = .7, tan = Math.tan(fov / 2), dst = clamp(6.6 / (tan * asp), 25, 42); View.hw = dst * tan * asp * 1.35;
+  const s = View.calm ? 0 : View.shake * .35, foc = { x: f.x + Math.sin(View.t * 61) * s, y: 0, z: f.z + Math.cos(View.t * 53) * s };
+  const L = stage().lake; GLR.camera(foc, dst, fov); drawWorld(dt);
+  GLR.render(foc, { R: G.radius, storm: View.storm, time: View.t, night: stage().night, lake: L ? [L.x, L.z, L.rx, L.rz] : [0, 0, 0, 0] }); drawOverlay(ctx, W, H, dt);
+}

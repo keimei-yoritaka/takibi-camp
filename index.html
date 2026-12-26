@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>たきびキャンプ</title>
+<meta name="claude:search" content="スマホ向けの3Dミニゲーム。吹雪の雪原で木を切り、焚き火を守り、鹿や熊を狩って焼いた肉や魚のスープを凍えた人たちに売り、キャンプを広げる。雪の森と、狼やボスが出る夜の氷の湖の2ステージ。指一本で動かす放置系アーケード。サバイバルゲーム広告でよく見る遊びを再現したもの。">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#b9d0ec">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@700;900&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="gl"></canvas><div id="frost"></div><canvas id="overlay" aria-label="ゲーム画面。ドラッグまたは矢印キーで移動"></canvas>
+<div id="stick"><i id="knob"></i></div>
+<div id="hud">
+  <div class="top"><div class="chip">$<b id="money">0</b></div>
+    <div id="fire"><span>焚き火</span><div class="bar"><i id="fuel"></i><em id="fuelN"></em></div></div>
+    <button id="open" aria-label="メニュー">Ⅱ</button></div>
+  <div id="banner" role="status"></div><div id="task"></div>
+</div>
+<section id="title"><h1>たきび<br>キャンプ</h1><div id="stages" hidden></div><p id="lead">薪を集めて火を守り、焼いた肉で凍えた人たちを助けよう。</p><button id="start" class="main">はじめる</button><small>ドラッグで移動。攻撃や受け渡しは近づくだけ。</small></section>
+<section id="menu" hidden><h2>ひとやすみ</h2><button id="resume" class="main">つづける</button><button id="mute">音:オン</button><button id="pick">ステージを選ぶ</button><button id="reset">最初からやり直す</button><button id="sure" class="danger" hidden>本当に消してやり直す</button></section>
+<section id="win" hidden><h2 id="winT">大かがり火、完成!</h2><p id="result"></p><button id="next" class="main">次のステージへ</button><button id="go">このまま続ける</button><button id="again">最初から遊ぶ</button></section>
+<script src="js/config.js"></script><script src="js/game.js"></script><script src="js/gl.js"></script><script src="js/view.js"></script><script src="js/main.js"></script>
+</body>
+</html>
