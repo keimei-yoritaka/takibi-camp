@@ -1,6 +1,12 @@
 // 入力・音・HUD・セーブ・メインループ
 {
-  const $ = id => document.getElementById(id), KEYS = ['takibi-camp-v1', 'takibi-camp-v1-s2', 'takibi-camp-v1-s3'], PROG = 'takibi-camp-progress';
+  const $ = id => document.getElementById(id);
+  // 遊べるゲーム。A が今えらばれているもの
+  const APPS = {
+    camp: { G, stages: STAGES, newGame, update, guide, saveData, stage, frame: drawFrame, keys: ['takibi-camp-v1', 'takibi-camp-v1-s2', 'takibi-camp-v1-s3'], prog: 'takibi-camp-progress', title: 'たきび\nキャンプ', lead: 'きを あつめて たきびを つけよう。\nさむい みんなを たすけてね。', label: 'たきび', begun: () => G.everLit },
+    king: { G: KING.G, stages: KSTAGES, newGame: KING.newGame, update: KING.update, guide: KING.guide, saveData: KING.saveData, stage: KING.stage, frame: KINGVIEW.frame, keys: ['ousama-toride-v1-s1', 'ousama-toride-v1-s2', 'ousama-toride-v1-s3'], prog: 'ousama-toride-progress', title: 'おうさまの\nとりで', lead: 'ゆみで てきを やっつけよう。\nコインで なかまを よんでね。', label: 'てき', begun: () => KING.G.wave > 1 || KING.G.kills > 0 },
+  };
+  let A = APPS.camp;
   const ov = $('overlay'), ctx = ov.getContext('2d');
   let W, H, running = false, last = 0, saveT = 0, warnT = 0;
 
@@ -19,13 +25,41 @@
     money: () => { up = Math.min(up + 1, 14); tone(780 * 1.05 ** up, .08, 'square', .035); }, pay: () => { up = Math.min(up + 1, 20); tone(300 * 1.05 ** up, .05, 'square', .035); },
     drop: () => tone(300, .06, 'triangle', .07, 200), fuel: () => tone(110, .2, 'sawtooth', .05, 60), sell: () => { tone(880, .09, 'triangle', .1); tone(1320, .14, 'triangle', .1, 1320, .07); },
     buy: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .22, 'triangle', .13, f, i * .07)), win: () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, .4, 'triangle', .14, f, i * .14)),
+    cannon: () => tone(95, .3, 'sawtooth', .13, 45), boom: () => tone(70, .35, 'sawtooth', .13, 30), gatehit: () => tone(140, .1, 'square', .07, 90), castle: () => tone(120, .2, 'square', .09, 60), gate: () => tone(180, .5, 'sawtooth', .15, 40), wave: () => { tone(392, .25, 'square', .06); tone(523, .4, 'square', .06, 523, .22); }, ko: () => tone(500, .6, 'triangle', .12, 120), lose: () => [523, 440, 349, 262].forEach((f, i) => tone(f, .35, 'triangle', .12, f, i * .18)),
     hurt: () => tone(220, .25, 'sawtooth', .13, 50), freeze: () => tone(900, .7, 'sine', .12, 120), warn: () => { tone(440, .25, 'square', .06); tone(440, .25, 'square', .06, 440, .35); }, shoot: () => tone(700, .1, 'triangle', .05, 250), lit: () => tone(90, .6, 'sawtooth', .1, 300),
   };
   function play(k) { const n = performance.now(); if (!SND[k] || n - (lastSnd[k] || 0) < 35) return; if (n - (lastSnd.any || 0) > 500) up = 0; lastSnd[k] = lastSnd.any = n; SND[k](); }
 
   /* 画面の知らせ */
   function banner(text, kind = '') { const b = $('banner'); b.textContent = text; b.className = 'show ' + kind; warnT = 2.6; }
+  function handleKing(e) {
+    const { x, z } = e, S = KING.stage(); play(e.type === 'clear' ? 'buy' : e.type);
+    if (e.type === 'hit') { burst(x, 1, z, K.white, 3); floatText('-' + e.data, x, 2, z, '#fff', 15); }
+    if (e.type === 'kill') { burst(x, .8, z, S.look === 'zombie' ? K.green : K.cut, 12, 3.5, .22); if (e.data !== 'small' && e.data !== 'fast') View.shake = e.data === 'boss' ? 1.6 : .3; }
+    if (e.type === 'money') floatText('+$' + e.data, x, 2.4, z, '#ffe08a', 16);
+    if (e.type === 'hurt') { floatText('-' + e.data, x, 2.6, z, '#ff6b5e', 24); View.shake = .6; burst(x, 1, z, K.red, 6); }
+    if (e.type === 'boom') { burst(x, .4, z, K.fire2, 14, 5, .22, 1, 4); burst(x, .4, z, K.dark, 8, 4, .24); View.shake = Math.max(View.shake, .3); }
+    if (e.type === 'impact') { burst(x, .3, z, K.fire2, 10, 4, .18, 1, 4); View.shake = Math.max(View.shake, .35); }
+    if (e.type === 'slam') { View.shake = 1.2; burst(x, .3, z, K.cut, 36, 8, .3, .1, 5); }
+    if (e.type === 'gate') { banner('もんが こわれた!', 'cold'); burst(x, .8, z, K.wood, 24, 5, .3); View.shake = .9; }
+    if (e.type === 'castle') { floatText('-' + e.data, x, 2.6, z, '#ff6b5e', 20); burst(x, 1, z, K.stone, 6); }
+    if (e.type === 'wave') banner(e.data === S.waves ? 'さいごの たたかい!' : `${S.foe}が きたよ!`, 'cold');
+    if (e.type === 'boss') { banner(S.boss + 'が でたよ!', 'cold'); View.shake = 1; }
+    if (e.type === 'clear') { banner('やったね! まもれたよ'); save(); }
+    if (e.type === 'ko') banner('ちょっと ひとやすみ…', 'cold');
+    if (e.type === 'lose') { banner('おしろが あぶない! もういちど がんばろう', 'cold'); snapCam(); save(); }
+    if (e.type === 'buy') { banner(e.data.name + '!'); burst(x, .4, z, K.fire2, 26, 4, .2, .6, 6); View.pop[e.data.id] = 1; save(); }
+    if (e.type === 'win') won(S.boss + 'に かったよ!', S.foe);
+  }
+  function won(title, foe) { // クリア画面
+    const app = A, g = A.G; prog.cleared = Math.max(prog.cleared, g.stage + 1); save(); setTimeout(() => {
+      if (A !== app || !g.won || !running) return;
+      const next = g.stage + 1 < A.stages.length; $('winT').textContent = title; $('next').hidden = !next; $('go').hidden = A === APPS.king; $('go').classList.toggle('main', !next);
+      const m = Math.floor(g.time / 60), s = Math.floor(g.time % 60); $('result').textContent = `${m}ふん ${s}びょうで クリア!\n${foe}を ${g.kills}かい やっつけたよ。`; show('win');
+    }, 2200);
+  }
   function handle(e) {
+    if (A === APPS.king) return handleKing(e);
     play(e.type); const { x, z } = e;
     if (e.type === 'chop') burst(x, 1, z, K.cut, 5), burst(x, 2.4, z, K.snow, 4, 1.5);
     if (e.type === 'splash') burst(x, .3, z, K.ice, 9, 2, .15, .3, 5);
@@ -52,12 +86,7 @@
       banner(e.data.name + '!'); burst(x, .4, z, K.fire2, 26, 4, .2, .6, 6); burst(x, .4, z, K.cash, 14, 4, .2, .3, 6);
       View.pop[e.data.id] = 1; save();
     }
-    if (e.type === 'win') { prog.cleared = Math.max(prog.cleared, G.stage + 1); save(); setTimeout(() => {
-      const next = G.stage + 1 < STAGES.length;
-      $('winT').textContent = stage().boss ? stage().boss.won : 'すごい たきびが できたよ!'; $('next').hidden = !next; $('go').classList.toggle('main', !next);
-      const m = Math.floor(G.time / 60), s = Math.floor(G.time % 60);
-      $('result').textContent = `${m}ふん ${s}びょうで クリア!\n${stage().foeName}を ${G.kills}かい やっつけたよ。`; show('win');
-    }, 2200); }
+    if (e.type === 'win') won(stage().boss ? stage().boss.won : 'すごい たきびが できたよ!', stage().foeName);
   }
 
   /* 入力:画面のどこでも仮想スティック */
@@ -77,7 +106,7 @@
   addEventListener('blur', release);
   function input() {
     let x = st.dx, y = st.dy; const kx = (keys.r || 0) - (keys.l || 0), ky = (keys.d || 0) - (keys.u || 0);
-    if (kx || ky) { const l = Math.hypot(kx, ky); x = kx / l; y = ky / l; } if (Math.hypot(x, y) < .15) x = y = 0; G.player.vx = x; G.player.vz = y;
+    if (kx || ky) { const l = Math.hypot(kx, ky); x = kx / l; y = ky / l; } if (Math.hypot(x, y) < .15) x = y = 0; A.G.player.vx = x; A.G.player.vz = y;
   }
 
   /* セーブ */
@@ -85,16 +114,22 @@
   function read(k) { try { return JSON.parse(localStorage.getItem(k)) || mem[k] || null; } catch { return mem[k] || null; } }
   function write(k, v) { mem[k] = JSON.parse(JSON.stringify(v)); try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
   let prog = { stage: 0, cleared: 0 };
-  function save() { prog.stage = G.stage; write(KEYS[G.stage], saveData()); write(PROG, prog); }
-  function load(n) { const s = read(KEYS[n]); return s && s.v === 1 ? { ...s, stage: n } : null; }
-  function openStage(n) { newGame(load(n), n); View.guide = null; snapCam(); prog.stage = n; stageUI(); }
+  function save() { prog.stage = A.G.stage; write(A.keys[A.G.stage], A.saveData()); write(A.prog, prog); }
+  function load(n) { const s = read(A.keys[n]); return s && s.v === 1 && !(A === APPS.king && s.won) ? { ...s, stage: n } : null; } // とりでは、クリアした面を最初から遊べる
+  function openStage(n) { A.newGame(load(n), n); View.guide = null; snapCam(); prog.stage = n; stageUI(); }
   function stageUI() {
-    $('start').textContent = G.everLit ? 'つづきから' : 'はじめる'; $('stages').hidden = !prog.cleared;
-    [...$('stages').children].forEach((b, i) => { b.textContent = STAGES[i].name; b.disabled = i > prog.cleared; b.setAttribute('aria-pressed', i === G.stage); });
+    $('start').textContent = A.begun() ? 'つづきから' : 'はじめる'; $('stages').hidden = !prog.cleared;
+    [...$('stages').children].forEach((b, i) => { b.textContent = A.stages[i].name; b.disabled = i > prog.cleared; b.setAttribute('aria-pressed', i === A.G.stage); });
+  }
+  function openApp(id, snap) { // ゲームをえらぶ
+    A = APPS[id]; prog = { stage: 0, cleared: 0, ...read(A.prog) };
+    if (id === 'camp') { const old = load(0); if (old && old.won) prog.cleared = Math.max(prog.cleared, 1); } // ステージ追加前にクリアした人も進める
+    A.newGame(snap || load(prog.stage), prog.stage); View.guide = null; View.pop = {}; warnT = 0; $('banner').className = ''; $('frost').style.opacity = 0; $('fire').classList.remove('low');
+    $('name').innerText = A.title; $('lead').innerText = A.lead; $('fireL').textContent = A.label; $('mute').textContent = muted ? 'おと オフ' : 'おと オン'; document.body.dataset.game = id; stageUI(); snapCam();
   }
 
   /* 画面 */
-  function show(id) { for (const s of ['title', 'menu', 'win', 'help']) $(s).hidden = s !== id; running = !id; if (id) release(); $('hud').classList.toggle('on', !!running || id !== 'title'); }
+  function show(id) { for (const s of ['games', 'title', 'menu', 'win', 'help']) $(s).hidden = s !== id; running = !id; if (id) release(); $('hud').classList.toggle('on', !!running || (id !== 'title' && id !== 'games')); }
   /* 全画面:ブラウザのメニューに触れて中断しないようにする */
   const root = document.documentElement, canFull = !!((document.fullscreenEnabled || document.webkitFullscreenEnabled) && (root.requestFullscreen || root.webkitRequestFullscreen));
   const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
@@ -111,13 +146,15 @@
   $('full').onclick = () => { wantFull = !wantFull; write('takibi-camp-full', wantFull ? 'on' : 'off'); fullUI(); if (wantFull) enterFull(); else if (isFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); };
   $('how').onclick = () => show('help'); $('back').onclick = () => show('title');
   function start() { if (!ac) try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch {} ac?.resume?.(); show(null); enterFull(); }
-  function snapCam() { View.cam.x = G.player.x; View.cam.z = G.player.z; View.parts = []; View.texts = []; View.storm = 0; }
+  function snapCam() { View.cam.x = A.G.player.x; View.cam.z = A.G.player.z; View.parts = []; View.texts = []; View.storm = 0; }
   $('start').onclick = start; $('resume').onclick = start; $('go').onclick = start;
   $('open').onclick = () => { $('sure').hidden = true; $('reset').hidden = false; save(); show('menu'); };
   $('reset').onclick = () => { $('reset').hidden = true; $('sure').hidden = false; };
-  $('sure').onclick = $('again').onclick = () => { newGame(null, G.stage); View.guide = null; snapCam(); save(); start(); };
-  $('next').onclick = () => { save(); openStage(G.stage + 1); save(); start(); banner(`ステージ${G.stage + 1} ${stage().name}`); };
+  $('sure').onclick = $('again').onclick = () => { A.newGame(null, A.G.stage); View.guide = null; snapCam(); save(); start(); };
+  $('next').onclick = () => { save(); openStage(A.G.stage + 1); save(); start(); banner(`ステージ${A.G.stage + 1} ${A.stage().name}`); };
   $('pick').onclick = () => { save(); stageUI(); show('title'); };
+  $('other').onclick = $('quit').onclick = () => { if (!$('menu').hidden) save(); show('games'); };
+  for (const id in APPS) $('play-' + id).onclick = () => { openApp(id); write('takibi-camp-game', id); show('title'); };
   STAGES.forEach((_, i) => { const b = document.createElement('button'); b.onclick = () => { save(); openStage(i); }; $('stages').append(b); });
   $('mute').onclick = () => { muted = !muted; $('mute').textContent = muted ? 'おと オフ' : 'おと オン'; };
   document.addEventListener('visibilitychange', () => { if (document.hidden) { if (running) save(); release(); ac?.suspend?.(); } else ac?.resume?.(); });
@@ -126,6 +163,9 @@
   function resize() { const d = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; GLR.resize(W, H, d); ov.width = W * d; ov.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); View.top = $('open').getBoundingClientRect().top; }
   const set = (el, v) => { if (el.textContent !== v) el.textContent = v; };
   function hud(dt) {
+    if (A === APPS.king) {
+      const g = KING.G, r = g.castle / KING.castleMax(); set($('money'), g.money.toLocaleString()); set($('fireL'), `てき ${g.wave}/${KING.stage().waves}`); $('fuel').style.width = r * 100 + '%'; $('fire').classList.toggle('low', r < .35); set($('fuelN'), 'おしろ ' + Math.ceil(g.castle)); set($('task'), g.player.out > 0 ? 'すぐに げんきに なるよ' : View.guide ? View.guide.text : ''); if ((warnT -= dt) <= 0) $('banner').className = ''; return;
+    }
     set($('money'), G.money.toLocaleString()); const max = CFG.fire.max[fireLv()], r = clamp(G.fuel / max, 0, 1);
     $('fuel').style.width = r * 100 + '%'; $('fire').classList.toggle('low', r < .25); set($('fuelN'), `${Math.ceil(G.fuel)}/${max}`);
     set($('task'), G.player.frozen > 0 ? 'たきびまで はこんで もらってるよ…' : View.guide ? View.guide.text : ''); $('frost').style.opacity = isWarm(G.player) ? 0 : clamp(1.15 - G.player.hp / 100, .15, 1);
@@ -134,21 +174,19 @@
   function frame(now) {
     requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
     if (running) {
-      input(); const n = Math.ceil(dt / .02); for (let i = 0; i < n; i++) update(dt / n);
-      for (const e of G.events.splice(0)) handle(e);
+      input(); const n = Math.ceil(dt / .02); for (let i = 0; i < n; i++) A.update(dt / n);
+      for (const e of A.G.events.splice(0)) handle(e);
       if ((saveT += dt) > 5) { saveT = 0; save(); }
-      View.guide = guide(); hud(dt);
+      View.guide = A.guide(); hud(dt);
     }
-    drawFrame(ctx, W, H, running || !$('title').hidden ? dt : 0);
+    A.frame(ctx, W, H, running || !$('title').hidden || !$('games').hidden ? dt : 0);
   }
   const boot = snap => {
-    prog = { ...prog, ...read(PROG) };
-    const old = load(0); if (old && old.won) prog.cleared = Math.max(prog.cleared, 1); // 追加前にクリアした人も進める
-    const s = (snap && snap.v === 1 && snap) || load(prog.stage); newGame(s, prog.stage); stageUI(); View.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; snapCam();
+    View.calm = matchMedia('(prefers-reduced-motion: reduce)').matches; const last = snap ? snap.game : read('takibi-camp-game'); openApp(APPS[last] ? last : 'camp', snap && snap.v === 1 ? snap : null);
     let ok = false; try { ok = GLR.init($('gl')); } catch (e) { console.error(e); }
-    if (!ok) { $('lead').textContent = 'ごめんね。この スマホや パソコンでは あそべないよ。'; $('start').hidden = true; return; }
+    if (!ok) { $('gamesT').textContent = 'ごめんね。この スマホや パソコンでは あそべないよ。'; for (const id in APPS) $('play-' + id).hidden = true; return; }
     addEventListener('resize', resize); resize(); requestAnimationFrame(frame);
   };
-  const hot = window.claude?.hot; hot?.snapshot?.(() => saveData());
+  const hot = window.claude?.hot; hot?.snapshot?.(() => ({ ...A.saveData(), game: A === APPS.king ? 'king' : 'camp' }));
   if (hot?.ready) hot.ready(boot); else boot(hot?.data);
 }

@@ -36,19 +36,19 @@ function item(type, x, y, z, ry = 0, s = 1) { // 現在の at() からの相対�
   }
 }
 function person(e, o) {
-  const run = e.moving ? 1 : 0, ph = e.walk * 3.2, sw = Math.sin(ph) * .8 * run, bob = Math.abs(Math.sin(ph)) * .08 * run + Math.sin(View.t * 3 + e.x) * .012;
+  const trim = o.trim || K.fur, run = e.moving ? 1 : 0, ph = e.walk * 3.2, sw = Math.sin(ph) * .8 * run, bob = Math.abs(Math.sin(ph)) * .08 * run + Math.sin(View.t * 3 + e.x) * .012;
   at(e.x, bob + (o.y || 0), e.z, e.dir, o.s || 1);
   part('box', -.17, .46, 0, .24, .46, .28, o.pants, 0, sw, 0, 0, -.2); part('box', .17, .46, 0, .24, .46, .28, o.pants, 0, -sw, 0, 0, -.2);
   part('box', -.17, .46, 0, .27, .16, .38, K.boot, 0, sw, 0, 0, -.38); part('box', .17, .46, 0, .27, .16, .38, K.boot, 0, -sw, 0, 0, -.38);
-  part('cyl', 0, .8, 0, .74, .66, .58, o.coat); part('cyl', 0, .52, 0, .8, .12, .64, K.fur);
-  part('sph', 0, 1.14, 0, .7, .26, .6, K.fur);
+  part('cyl', 0, .8, 0, .74, .66, .58, o.coat); part('cyl', 0, .52, 0, .8, .12, .64, trim);
+  part('sph', 0, 1.14, 0, .7, .26, .6, trim);
   part('sph', 0, 1.42, 0, .62, .6, .58, o.skin); part('sph', 0, 1.5, -.05, .7, .62, .62, o.coat);
-  part('cyl', 0, 1.6, 0, .72, .14, .66, K.fur, 0, -.15); part('sph', 0, 1.86, -.06, .2, .2, .2, K.fur);
+  part('cyl', 0, 1.6, 0, .72, .14, .66, trim, 0, -.15); part('sph', 0, 1.86, -.06, .2, .2, .2, trim);
   part('sph', -.12, 1.4, .27, .08, .11, .05, K.black); part('sph', .12, 1.4, .27, .08, .11, .05, K.black); part('sph', 0, 1.33, .3, .09, .08, .08, o.nose || o.skin);
   const hold = o.hold ? -1.2 : 0, atk = e.swing > 0 ? -2.6 * Math.sin(e.swing * 3.14) : 0;
-  part('box', -.44, 1.02, 0, .2, .52, .24, o.coat, 0, hold || -sw, 0, -.15, -.2); part('sph', -.44, 1.02, 0, .22, .2, .22, K.fur, 0, hold || -sw, 0, -.15, -.48);
+  part('box', -.44, 1.02, 0, .2, .52, .24, o.coat, 0, hold || -sw, 0, -.15, -.2); part('sph', -.44, 1.02, 0, .22, .2, .22, trim, 0, hold || -sw, 0, -.15, -.48);
   const ra = atk || hold || sw;
-  part('box', .44, 1.02, 0, .2, .52, .24, o.coat, 0, ra, 0, .15, -.2); part('sph', .44, 1.02, 0, .22, .2, .22, K.fur, 0, ra, 0, .15, -.48);
+  part('box', .44, 1.02, 0, .2, .52, .24, o.coat, 0, ra, 0, .15, -.2); part('sph', .44, 1.02, 0, .22, .2, .22, trim, 0, ra, 0, .15, -.48);
   if (o.tool && !o.hold) { // 手の先に斧
     const a = ra + 1.3, hy = 1.02 - Math.cos(ra) * .48, hz = -Math.sin(ra) * .48, L = o.big ? 1.25 : 1;
     part('cyl', .5, hy, hz, .08, .9 * L, .08, K.bark, 0, a, 0, 0, .3);
@@ -230,6 +230,24 @@ function boss(b) {
   for (let i = 0; i < 5; i++) part('cone', 0, 1.62 - i * .05, .5 - i * .36, .3, .8 - i * .06, .3, K.ice, .45, -.35);
   for (const s of [-1, 1]) { part('cone', s * .5, 1.5, .1, .26, .7, .26, K.ice, .45, 0, 0, -s * .6); part('cone', s * .12, .95, 1.5, .08, .3, .08, K.white, .4, 3.1416); }
 }
+function belts() {
+  const seen = new Set(), sp = CFG.belt.speed;
+  for (const path of beltPaths()) for (let i = 1; i < path.length; i++) { // 2本が合流する部分は1回だけ描く
+    const [ax, az] = path[i - 1], [bx, bz] = path[i], key = [ax, az, bx, bz].join(); if (seen.has(key)) continue; seen.add(key);
+    const L = Math.hypot(bx - ax, bz - az), a = Math.atan2(bx - ax, bz - az); at(ax, 0, az, a);
+    part('box', 0, .13, L / 2, .84, .2, L + .84, K.iron); part('box', 0, .24, L / 2, .66, .04, L + .66, K.dark);
+    for (let d = View.t * sp % .55; d < L; d += .55) part('box', 0, .265, d, .62, .02, .1, K.orange, .3);
+    for (let d = .4; d < L; d += 1.4) for (const s of [-1, 1]) part('cyl', s * .42, .13, d, .2, .08, .2, K.steel, .1, 0, 0, 1.5708);
+  }
+  for (const b of G.belts) { const q = beltPos(b.path, b.d); if (q) { at(q.x, .42, q.z, .6); item(b.type, 0, 0, 0, 0, .85); } }
+}
+function machine(m) { // 材料を送り出す機械。上に何が出るかを見せる
+  const pop = View.pop[m.type === 'log' ? 'beltWood' : 'beltFood'] || 0, hum = Math.sin(View.t * 14) * .012; at(m.x, 0, m.z, 0, 1 + pop * .3);
+  part('box', 0, .75 + hum, 0, 1.5, 1.5, 1.5, m.type === 'log' ? K.green : K.blue); part('box', 0, .12, 0, 1.7, .24, 1.7, K.iron); part('box', 0, 1.55 + hum, 0, 1.66, .16, 1.66, K.steel);
+  part('box', .74, .5, 0, .1, .7, .84, K.black); for (let i = 0; i < 4; i++) part('box', -.05, .85, .78, .74, .15, .08, K.fire2, .3, 0, 0, View.t * 2 + i * .7854); part('cyl', -.05, .85, .8, .34, .12, .34, K.orange, .3, 1.5708);
+  part('cyl', -.5, 2, -.45, .26, .9, .26, K.iron); item(m.type, .15, 2 + Math.sin(View.t * 3) * .08, .1, View.t, 1.25);
+  if (Math.random() < .08) View.parts.push({ x: m.x - .5, y: 2.5, z: m.z - .45, vx: .2, vy: 1.2, vz: 0, life: 1, k: .8, col: K.snow, size: .2, e: .4, g: -.3 });
+}
 function hut(p) {
   at(HUT.x, 0, HUT.z, .35, 1 + p * .3);
   part('box', 0, .95, 0, 3, 1.9, 2.5, K.wood); for (let i = 0; i < 4; i++) part('box', 0, .3 + i * .45, 0, 3.08, .08, 2.58, K.bark);
@@ -246,6 +264,23 @@ function tower(w) {
   person({ x: w.x, z: w.z, dir: 0, walk: 0, moving: false, swing: 0 }, { coat: K.violet, pants: K.pants, skin: K.skin, y: 3.48 });
 }
 
+function drawParts(dt) {
+  for (const q of View.parts) {
+    q.life -= dt * q.k; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.vy -= q.g * dt; if (q.y < .05) { q.y = .05; q.vx *= .8; q.vz *= .8; }
+    if (q.life > 0) { at(q.x, q.y, q.z, q.life * 4); part('box', 0, 0, 0, q.size * q.life + .02, q.size * q.life + .02, q.size * q.life + .02, q.col, q.e); }
+  }
+  View.parts = View.parts.filter(q => q.life > 0);
+}
+function drawGuide(p) {
+  // 案内の矢印:目的地の上と、足もとの向き
+  const g = View.guide;
+  if (g && !(p.frozen > 0)) {
+    const y = 2.9 + Math.sin(View.t * 6) * .25 + (g.o === FURNACE ? 1.2 : g.o === COUNTER ? .9 : 0) + (g.o.type === 'log' ? 1.6 : g.o === G.boss ? 3.4 : 0);
+    at(g.x, y, g.z, View.t * 2); part('cone', 0, 0, 0, .8, .8, .8, K.fire2, .8, 3.1416); part('cyl', 0, .65, 0, .34, .6, .34, K.fire2, .8);
+    if (dist(g, p) > 4) { const a = Math.atan2(g.x - p.x, g.z - p.z), r = 1.3 + Math.sin(View.t * 6) * .12; at(p.x + Math.sin(a) * r, .12, p.z + Math.cos(a) * r, a); part('cone', 0, 0, 0, .55, .6, .12, K.fire2, .8, 1.5708); }
+  }
+}
+
 function drawWorld(dt) {
   const f = View.cam, near = (o, m = 0) => Math.abs(o.x - f.x) < View.hw + 3 + m && o.z - f.z < 14 + m && o.z - f.z > -24 - m;
   at(0, 0, 0); part('box', 0, -.05, 0, 160, .1, 160, K.white, -1);
@@ -256,6 +291,7 @@ function drawWorld(dt) {
   stage().springs.forEach(s => near(s, 2) && spring(s)); G.hazards.forEach(hazard);
   if (stage().lava && f.z < -8) volcano();
   furnace(); activeGrills().forEach(grill); counter();
+  belts(); machines().forEach(machine);
   if (has('hut')) hut(View.pop.hut || 0);
   activeTowers().forEach(tower);
   for (const pad of openPads()) {
@@ -279,26 +315,23 @@ function drawWorld(dt) {
   for (const l of G.flyers) {
     const k = l.t, y1 = l.to.y ?? 1.4; at(l.x + (l.to.x - l.x) * k, l.y + (y1 - l.y) * k + (l.type === 'arrow' ? 0 : Math.sin(k * 3.14) * 1.1), l.z + (l.to.z - l.z) * k, l.type === 'arrow' ? Math.atan2(l.to.x - l.x, l.to.z - l.z) : l.spin + k * 5); item(l.type, 0, 0, 0);
   }
-  for (const q of View.parts) {
-    q.life -= dt * q.k; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.vy -= q.g * dt; if (q.y < .05) { q.y = .05; q.vx *= .8; q.vz *= .8; }
-    if (q.life > 0) { at(q.x, q.y, q.z, q.life * 4); part('box', 0, 0, 0, q.size * q.life + .02, q.size * q.life + .02, q.size * q.life + .02, q.col, q.e); }
-  }
-  View.parts = View.parts.filter(q => q.life > 0);
-  // 案内の矢印:目的地の上と、足もとの向き
-  const g = View.guide;
-  if (g && !p.frozen) {
-    const y = 2.9 + Math.sin(View.t * 6) * .25 + (g.o === FURNACE ? 1.2 : g.o === COUNTER ? .9 : 0) + (g.o.type === 'log' ? 1.6 : g.o === G.boss ? 3.4 : 0);
-    at(g.x, y, g.z, View.t * 2); part('cone', 0, 0, 0, .8, .8, .8, K.fire2, .8, 3.1416); part('cyl', 0, .65, 0, .34, .6, .34, K.fire2, .8);
-    if (dist(g, p) > 4) { const a = Math.atan2(g.x - p.x, g.z - p.z), r = 1.3 + Math.sin(View.t * 6) * .12; at(p.x + Math.sin(a) * r, .12, p.z + Math.cos(a) * r, a); part('cone', 0, 0, 0, .55, .6, .12, K.fire2, .8, 1.5708); }
-  }
+  drawParts(dt); drawGuide(p);
 }
 
 /* ---- 2Dオーバーレイ(ラベル・ゲージ・雪) ---- */
-function drawOverlay(c, W, H, dt) {
+function ink(c, W, H) { // 文字と箱を描く道具
   c.clearRect(0, 0, W, H); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
   const font = (s, w = 900) => { c.font = `${w} ${s}px "M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif`; };
   const text = (s, x, y, size, fill = '#fff', line = '#1c3350') => { font(size); c.strokeStyle = line; c.lineWidth = size / 4.5; c.strokeText(s, x, y); c.fillStyle = fill; c.fillText(s, x, y); };
   const box = (x, y, w, h, r, col) => { c.fillStyle = col; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
+  return { font, text, box };
+}
+function drawTexts(c, text, dt) {
+  for (const t of View.texts) { t.t += dt * 1.1; const [x, y] = GLR.project(t.x, t.y + t.t * 1.6, t.z); c.globalAlpha = clamp((1 - t.t) * 2.5, 0, 1); text(t.text, x, y, t.size * (t.t < .12 ? .6 + t.t * 5 : 1.1), t.color); }
+  c.globalAlpha = 1; View.texts = View.texts.filter(t => t.t < 1);
+}
+function drawOverlay(c, W, H, dt) {
+  const { font, text, box } = ink(c, W, H);
   for (const p of openPads()) {
     const [x, y] = GLR.project(p.x, .1, p.z); if (x < -80 || x > W + 80 || y < -50 || y > H + 50) continue;
     font(25); c.fillStyle = '#fff'; c.fillText(p.icon, x, y - 9);
@@ -315,8 +348,7 @@ function drawOverlay(c, W, H, dt) {
   if (!p.frozen && p.hp < 99) { const [x, y] = GLR.project(p.x, 2.5, p.z); box(x - 26, y, 52, 9, 5, '#1c3350'); box(x - 24, y + 2, 48 * p.hp / 100, 5, 3, p.hp < 35 ? '#ff5147' : '#59c8ff'); }
   if (Object.keys(p.bag).some(k => p.bag[k] >= cap)) { const [x, y] = GLR.project(p.x, 2.9, p.z); text('いっぱい', x, y - 10, 16, '#ffd34d'); }
   if (!lit() && G.everLit) { const [x, y] = GLR.project(0, 2.4, 0); text('ひが きえた!', x, y, 18, '#ffb0a8'); }
-  for (const t of View.texts) { t.t += dt * 1.1; const [x, y] = GLR.project(t.x, t.y + t.t * 1.6, t.z); c.globalAlpha = clamp((1 - t.t) * 2.5, 0, 1); text(t.text, x, y, t.size * (t.t < .12 ? .6 + t.t * 5 : 1.1), t.color); }
-  c.globalAlpha = 1; View.texts = View.texts.filter(t => t.t < 1);
+  drawTexts(c, text, dt);
   if (G.boss) { const w = Math.min(320, W - 60), x = W / 2 - w / 2, y = View.top + 138; text(stage().boss.name, W / 2, y - 14, 17); box(x, y, w, 16, 8, '#0d1c30'); box(x + 3, y + 3, (w - 6) * Math.max(0, G.boss.hp) / CFG[G.boss.kind].hp, 10, 5, '#ff5147'); }
   // 雪
   const n = View.calm ? 25 : 70 + View.storm * 190, wind = 25 + View.storm * (stage().weather.erupt ? 60 : 420); while (View.flakes.length < 260) View.flakes.push({ x: Math.random(), y: Math.random(), s: rand(1, 3.2), p: rand(0, 6) });

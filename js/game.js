@@ -32,7 +32,7 @@ function newGame(save, stageNo = 0) {
     grills: S.stations.map(g => ({ ...g, raw: 0, rawIn: 0, cooked: 0, t: 0 })),
     player: { x: 0, z: 5.5, dir: Math.PI, vx: 0, vz: 0, sx: 0, sz: 0, hp: 100, bag: newBag(), inc: newBag(), swingT: 0, swing: 0, frozen: 0, act: 0, payT: 0, walk: 0 },
     holes: S.holes.map(([x, z]) => ({ x, z, type: S.node, hp: CFG[NODE[S.node]].hp, shake: 0, dead: 0, grow: 1 })), boss: null,
-    trees: [], deer: [], bears: [], workers: [], drops: [], flyers: [], events: [], fullT: 0,
+    trees: [], deer: [], bears: [], workers: [], drops: [], flyers: [], events: [], fullT: 0, belts: [], beltT: {},
     bliz: { on: false, t: S.blizzard.first, n: 0, warned: false }, towerT: {}, kills: 0,
   });
   if (save) {
@@ -47,6 +47,7 @@ function newGame(save, stageNo = 0) {
     const x = CFG.world.minX + r() * 50, z = CFG.world.minZ + r() * 54, d = Math.hypot(x, z);
     if (d < 11 || (x > 1 && x < 7 && z > 0)) continue;
     if (Math.abs(x) > 13 && Math.abs(x) < 22 && Math.abs(z) < 8 && r() < 0.88) continue; // 狩り場の空き地
+    if (x > -12 && x < -4 && z > 2 && z < 10) continue; // ベルトの機械を置く場所
     if (S.lake && lakeDist({ x, z }) < 1.25) continue;
     if (S.springs.some(s => Math.hypot(s.x - x, s.z - z) < s.r + 1.3) || (S.node === 'ore' && S.holes.some(h => Math.hypot(h[0] - x, h[1] - z) < 2.4))) continue;
     if (z < -20 && r() < 0.55) continue;
@@ -86,6 +87,7 @@ function hire(id) {
 function solids() {
   const s = [FURNACE, COUNTER, ...activeGrills(), ...activeTowers()];
   if (has('hut')) s.push(HUT);
+  for (const m of machines()) s.push(m);
   return s;
 }
 function collide(e, rad, slip) {
@@ -255,6 +257,38 @@ function addCounter(from, type) {
   if (G.stock[type] + G.stockIn[type] >= CFG.counterCap) return false;
   G.stockIn[type]++; fly(type, from, { x: COUNTER.x, z: COUNTER.z, y: 1.2 }, () => { G.stockIn[type]--; G.stock[type]++; emit('drop', COUNTER.x, COUNTER.z); });
   return true;
+}
+
+/* ---- ベルトコンベヤ ---- */
+// 材料や木を作って送り出す機械
+function machines() {
+  const m = ([[x, z]], type) => ({ x, z, r: 0.9, type });
+  return [...(has('beltWood') ? [m(BELTS.wood[0], 'log')] : []), ...(has('beltFood') ? G.grills.flatMap((g, i) => !g.id || has(g.id) ? [m(BELTS.food[i], g.in)] : []) : [])];
+}
+const beltPaths = () => [...(has('beltWood') ? BELTS.wood : []), ...['food', 'shop'].flatMap(k => has(k === 'food' ? 'beltFood' : 'beltShop') ? BELTS[k].filter((_, i) => !G.grills[i].id || has(G.grills[i].id)) : [])];
+function beltPos(path, d) {
+  for (let i = 1; i < path.length; i++) {
+    const [ax, az] = path[i - 1], [bx, bz] = path[i], l = Math.hypot(bx - ax, bz - az);
+    if (d <= l) return { x: ax + (bx - ax) * d / l, z: az + (bz - az) * d / l };
+    d -= l;
+  }
+  return null; // 終点に着いた
+}
+function updateBelts(dt) {
+  const B = CFG.belt;
+  const send = (key, every, ok, type, path, done) => {
+    G.beltT[key] = Math.max(0, (G.beltT[key] || 0) - dt); if (G.beltT[key] > 0 || !ok()) return;
+    G.beltT[key] = every; G.belts.push({ type, path, d: 0, done });
+  };
+  // 流れている分も数えて、行き先があふれないようにする
+  if (has('beltWood')) send('wood', B.wood, () => G.everLit && G.fuel + G.fuelIn < CFG.fire.max[fireLv()] && ++G.fuelIn, 'log', BELTS.wood[0], () => { G.fuelIn--; G.fuel = Math.min(G.fuel + 1, CFG.fire.max[fireLv()]); emit('fuel'); });
+  G.grills.forEach((g, i) => {
+    if (g.id && !has(g.id)) return;
+    if (has('beltFood')) send('food' + i, B.food, () => g.raw + g.rawIn < CFG.grill.workerCap && ++g.rawIn, g.in, BELTS.food[i], () => { g.rawIn--; g.raw++; });
+    if (has('beltShop')) send('shop' + i, B.shop, () => g.cooked > 0 && G.stock[g.out] + G.stockIn[g.out] < CFG.counterCap && g.cooked-- && ++G.stockIn[g.out], g.out, BELTS.shop[i], () => { G.stockIn[g.out]--; G.stock[g.out]++; });
+  });
+  for (const b of G.belts) { b.d += B.speed * dt; if (!beltPos(b.path, b.d)) { b.gone = true; b.done(); } }
+  G.belts = G.belts.filter(b => !b.gone);
 }
 
 /* ---- なかま ---- */
@@ -455,7 +489,7 @@ function update(dt) {
   for (const g of activeGrills()) {
     if (g.raw > 0 && lit() && g.cooked < CFG.grill.cap) { if ((g.t += dt) >= CFG.grill.time) { g.t = 0; g.raw--; g.cooked++; emit('cooked', g.x, g.z); } }
   }
-  updateCustomers(dt); updateWeather(dt); updateTowers(dt); updateHazards(dt);
+  updateBelts(dt); updateCustomers(dt); updateWeather(dt); updateTowers(dt); updateHazards(dt);
   for (const f of G.flyers) if ((f.t += dt / f.dur) >= 1 && f.done) f.done();
   G.flyers = G.flyers.filter(f => f.t < 1);
   const p = G.player;
@@ -490,11 +524,12 @@ function guide() {
   for (const t of SELL) if (b[t] && G.stock[t] < CFG.counterCap - 2) return at(COUNTER, `${FOOD[t][0]}を おみせへ`);
   const put = gs.filter(g => b[g.in] && (b[g.in] >= cap * 0.8 || dist(p, g) < 4)).sort((x, y) => x.raw - y.raw)[0];
   if (put) return place(put);
-  if (!has('server1')) {
+  if (!has('server1') && !has('beltShop')) {
     const ready = gs.slice().sort((x, y) => y.cooked - x.cooked)[0];
     if (ready.cooked >= 3 && G.stock[ready.out] < 15) return at(ready, `${FOOD[ready.out][0]}を もらおう`);
     if (ready.raw + ready.cooked > 0 && !b[ready.in] && dist(p, ready) < 4) return at(ready, 'できるまで まとう');
   }
+  if (has('beltFood') && has('beltShop')) return at(CASH, 'ベルトが はたらいてるよ! おかねを まとう');
   // 在庫の少ない食材を集めに行く。集めかけの食材があれば続ける
   const amount = g => g.raw + g.cooked + G.stock[g.out] - b[g.in] * 5;
   const need = gs.slice().sort((x, y) => amount(x) - amount(y))[0];

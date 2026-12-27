@@ -14,7 +14,7 @@ const GLR = (() => {
   const FS = `#version 300 es
   precision highp float; precision highp sampler2DShadow;
   in vec3 W; in vec3 N; in vec4 C; in vec3 S; out vec4 o;
-  uniform sampler2DShadow T; uniform float R, storm, time, night, lava; uniform vec4 lake; uniform vec3 tint, fogc; uniform vec3 focus;
+  uniform sampler2DShadow T; uniform float R, storm, time, night, lava; uniform vec4 lake; uniform vec2 land; uniform vec3 tint, fogc; uniform vec3 focus;
   float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); }
   float no(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
   void main(){
@@ -39,7 +39,21 @@ const GLR = (() => {
         al=mix(al,mix(vec3(.30,.25,.28),vec3(.44,.38,.40),no(W.xz*1.6)),rock);
         hot=smoothstep(.035,.0,abs(no(W.xz*.42+3.)-.5))*rock*(.8+.2*sin(time*1.7+W.x));
       }
-      ring=smoothstep(.16,.05,abs(d-R))*step(.5,R);
+      if(land.x>0.){ // 草原:3本の道と、とりでの中の土。land.y は川岸の位置
+        float g=no(W.xz*.3)*.55+no(W.xz*1.5)*.45;
+        al=mix(vec3(.42,.66,.30),vec3(.60,.80,.38),g); al=mix(al,vec3(.36,.58,.27),smoothstep(.72,.8,no(W.xz*3.1))*.6);
+        vec3 dirt=mix(vec3(.72,.58,.41),vec3(.82,.69,.50),no(W.xz*2.1));
+        float x=abs(W.x)-min(floor(abs(W.x)/3.5),1.)*7.; x+=(no(vec2(W.z*.45,W.x*.1+3.))-.5)*1.1;
+        float path=smoothstep(1.7,1.25,abs(x))*step(W.z,-5.)*step(abs(W.x),10.);
+        float yard=smoothstep(-6.2,-5.8,W.z)*smoothstep(12.6,11.6,abs(W.x)+(no(W.xz*.6)-.5)*1.6)*smoothstep(11.8,10.6,W.z+(no(W.xz*.6)-.5)*1.6);
+        al=mix(al,dirt,max(path*.85,yard*.9));
+        if(land.y>-90.){
+          float s=W.z-land.y+(no(vec2(W.x*.5,2.))-.5)*.9; float sea=smoothstep(.12,-.12,s), sand=smoothstep(1.3,.2,s);
+          al=mix(al,vec3(.90,.82,.60),sand); float w=no(vec2(W.x*.7+time*.5,W.z*1.3+time*.25));
+          vec3 wc=mix(vec3(.18,.50,.76),vec3(.30,.66,.86),w); wc=mix(wc,vec3(.85,.96,1.),smoothstep(.74,.80,w)*.7);
+          wc=mix(wc,vec3(.93,.98,1.),smoothstep(-.75-.25*sin(time*1.6+W.x),-.1,s)); al=mix(al,wc,sea);
+        }
+      } else ring=smoothstep(.16,.05,abs(d-R))*step(.5,R);
     }
     float sh=0.;
     if(all(lessThan(abs(S-.5),vec3(.499)))){ float t=1./2048.;
@@ -115,7 +129,7 @@ const GLR = (() => {
   }
   function setup() {
     prog = build(VS, FS); sprog = build(SVS, SFS);
-    for (const k of ['VP', 'LP', 'T', 'R', 'storm', 'time', 'night', 'lake', 'lava', 'tint', 'fogc', 'focus']) U[k] = gl.getUniformLocation(prog, k);
+    for (const k of ['VP', 'LP', 'T', 'R', 'storm', 'time', 'night', 'lake', 'land', 'lava', 'tint', 'fogc', 'focus']) U[k] = gl.getUniformLocation(prog, k);
     SU.LP = gl.getUniformLocation(sprog, 'LP');
     for (const [k, data] of Object.entries(shapes())) {
       const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
@@ -188,7 +202,7 @@ const GLR = (() => {
     gl.clearColor(.7, .8, .93, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.useProgram(prog); gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.uniformMatrix4fv(U.VP, false, VP); gl.uniformMatrix4fv(U.LP, false, LP); gl.uniform1i(U.T, 0);
-    gl.uniform1f(U.R, u.R); gl.uniform1f(U.storm, u.storm); gl.uniform1f(U.time, u.time); gl.uniform1f(U.night, u.night); gl.uniform4f(U.lake, ...u.lake); gl.uniform1f(U.lava, u.lava); gl.uniform3f(U.tint, ...u.tint); gl.uniform3f(U.fogc, ...u.fog); gl.uniform3f(U.focus, f.x, 0, f.z);
+    gl.uniform1f(U.R, u.R); gl.uniform1f(U.storm, u.storm); gl.uniform1f(U.time, u.time); gl.uniform1f(U.night, u.night); gl.uniform4f(U.lake, ...u.lake); gl.uniform2f(U.land, ...(u.land || [0, -99])); gl.uniform1f(U.lava, u.lava); gl.uniform3f(U.tint, ...u.tint); gl.uniform3f(U.fogc, ...u.fog); gl.uniform3f(U.focus, f.x, 0, f.z);
     draw();
     for (const k in meshes) meshes[k].n = 0;
   }

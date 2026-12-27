@@ -22,11 +22,19 @@ const CFG = {
   coat: { cold: 0.45, dmg: 0.7 }, // 防寒コート:寒さとダメージの倍率
   foodPrice: { cooked: 1, soup: 1.7, tool: 1.9 }, // 肉を1としたときの値段の倍率
   customer: { every: 2.6, everyHut: 1.5, max: 8 },
+  // ベルトコンベヤ:speed は流れる速さ、数字は1個を送り出す間隔(秒)
+  belt: { speed: 2.6, shop: 0.3, wood: 1.1, food: 1.1 },
   tower: { range: 13, dmg: 3, every: 1.0 },
 };
 const FURNACE = { x: 0, z: 0, r: 1.7 };
 const COUNTER = { x: 4, z: 4.6, r: 1.1 };
 const CASH = { x: 1.7, z: 5.4 };
+// ベルトの道すじ。food と shop は設備(GRILL とその2台目)ごとに1本
+const BELTS = {
+  wood: [[[-10, -1.9], [-1.7, -1.9]]],
+  food: [[[-10, 4.2], [-5, 4.2]], [[-10, 8], [-5, 8]]],
+  shop: [4.2, 8].map(z => [[-2.6, z], [-1.8, z], [-1.8, 6.45], [2.9, 6.45], [2.9, 5.1]]),
+};
 const HUT = { x: 8, z: -5.5, r: 1.9 };
 
 // 床パネル。req がそろうと出現し、上に立つと支払う
@@ -44,6 +52,9 @@ const PADS1 = [
   { id: 'bag2',     icon: '🎒', name: 'でっかい かばん',   cost: 500,  x: 3.6,  z: -3.8, req: ['server1'] },
   { id: 'hunter2',  icon: '🏹', name: 'かりうど もうひとり', cost: 600, x: 6.6, z: 0,    req: ['hut', 'hunter1'] },
   { id: 'tower',    icon: '🗼', name: 'みはりだい',     cost: 700,  x: 0,    z: -8.6, req: ['axe2'] },
+  { id: 'beltShop', icon: '⚙️', name: 'おみせの ベルト',   cost: 400, x: 0,    z: 8,    req: ['server1', 'hut'] },
+  { id: 'beltWood', icon: '⚙️', name: 'きの ベルト',       cost: 500, x: -6.6, z: 0,    req: ['beltShop', 'hunter1'] },
+  { id: 'beltFood', icon: '⚙️', name: 'おにくの ベルト', cost: 650, x: 0,    z: 8,    req: ['beltShop'] },
   { id: 'furnace3', icon: '🔥', name: 'すごい たきび',   cost: 1800, x: 0,    z: 3.1,  req: ['tower', 'hunter2', 'server1'] },
 ];
 
@@ -63,6 +74,9 @@ const PADS2 = [
   { id: 'fisher2',  icon: '🎣', name: 'つりびと もうひとり', cost: 1100, x: 6.6, z: 0,   req: ['hut'] },
   { id: 'tower',    icon: '🗼', name: 'みはりだい',       cost: 1200, x: 0,    z: -8.6, req: ['axe2'] },
   { id: 'tower2',   icon: '🗼', name: 'みはりだい もうひとつ', cost: 1500, x: -8.4, z: -5, req: ['tower'] },
+  { id: 'beltShop', icon: '⚙️', name: 'おみせの ベルト',   cost: 800, x: 0,    z: 8,    req: ['server1', 'hut'] },
+  { id: 'beltWood', icon: '⚙️', name: 'きの ベルト',       cost: 950, x: -6.6, z: 0,    req: ['beltShop', 'hunter1'] },
+  { id: 'beltFood', icon: '⚙️', name: 'ざいりょうの ベルト', cost: 1200, x: 0,    z: 8,    req: ['beltShop'] },
   { id: 'furnace3', icon: '🔥', name: 'すごい たきび',     cost: 3600, x: 0,    z: 3.1,  req: ['tower2', 'fisher2', 'server1'] },
 ];
 
@@ -83,6 +97,9 @@ const PADS3 = [
   { id: 'miner2',   icon: '⛏️', name: 'いしほり もうひとり', cost: 1700, x: 6.6,  z: 0,    req: ['hut'] },
   { id: 'tower',    icon: '🗼', name: 'みはりだい',       cost: 1800, x: 0,    z: -8.6, req: ['axe2'] },
   { id: 'tower2',   icon: '🗼', name: 'みはりだい もうひとつ', cost: 2200, x: -8.4, z: -5, req: ['tower'] },
+  { id: 'beltShop', icon: '⚙️', name: 'おみせの ベルト',   cost: 1150, x: 0,    z: 8,    req: ['server1', 'hut'] },
+  { id: 'beltWood', icon: '⚙️', name: 'きの ベルト',       cost: 1350, x: -6.6, z: 0,    req: ['beltShop', 'hunter1'] },
+  { id: 'beltFood', icon: '⚙️', name: 'ざいりょうの ベルト', cost: 1700, x: 0,    z: 8,    req: ['beltShop'] },
   { id: 'furnace3', icon: '🔥', name: 'すごい たきび',     cost: 5000, x: 0,    z: 3.1,  req: ['tower2', 'miner2', 'server1', 'coat'] },
 ];
 
