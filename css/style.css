@@ -33,3 +33,4 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 [data-game=king] #title{background:linear-gradient(#1f5a2bcc,#1f5a2b00 45%,#12294600 55%,#123a1cd9)}[data-game=king] h1{text-shadow:0 5px 0 #1d4d26;font-size:clamp(46px,15vw,88px)}[data-game=king] .bar i{background:linear-gradient(#a6ec7c,#4fae3f)}
 @media(max-height:480px){#games{flex-flow:row wrap;gap:12px}#games h2{width:100%}.card{width:min(340px,47%)!important}}
 @media(max-height:480px){#menu{flex-flow:row wrap;align-content:center;gap:10px}#menu h2{width:100%}#menu .main{min-height:48px}}
+@media(max-height:480px){#title{flex-flow:row wrap;align-content:space-between;justify-content:center}#title h1,#title p,#title small{width:100%;max-width:none}#title #stages{width:min(420px,100%);margin:0 20%}#title .main{min-height:48px}#title button:not(#stages button){width:min(230px,31%);padding:0 8px;line-height:1.25;word-break:keep-all}}

@@ -130,22 +130,11 @@
 
   /* 画面 */
   function show(id) { for (const s of ['games', 'title', 'menu', 'win', 'help']) $(s).hidden = s !== id; running = !id; if (id) release(); $('hud').classList.toggle('on', !!running || (id !== 'title' && id !== 'games')); }
-  /* 全画面:ブラウザのメニューに触れて中断しないようにする */
-  const root = document.documentElement, canFull = !!((document.fullscreenEnabled || document.webkitFullscreenEnabled) && (root.requestFullscreen || root.webkitRequestFullscreen));
-  const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  /* ブラウザの全画面表示は使わない。下へなぞる動きが、解除の操作とまちがわれるため。代わりにホーム画面から開く方法を案内する */
   const isApp = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true; // ホーム画面から起動
-  let wantFull = read('takibi-camp-full') !== 'off';
-  function enterFull() {
-    if (!canFull || !wantFull || isApp || isFull()) return;
-    try { (root.requestFullscreen ? root.requestFullscreen({ navigationUI: 'hide' }) : root.webkitRequestFullscreen())?.catch?.(() => {}); } catch {} // 断られても普通に遊べる
-  }
-  function fullUI() { $('full').textContent = wantFull ? 'おおきい がめん オン' : 'おおきい がめん オフ'; }
-  for (const t of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(t, () => { resize(); if (!isFull() && running) { save(); show('menu'); } }); // 解除されたら止めて待つ
-  $('full').hidden = !canFull || isApp; $('how').hidden = canFull || isApp || self !== top || !matchMedia('(pointer: coarse)').matches; // 他のページに埋め込まれているときは出さない
-  fullUI();
-  $('full').onclick = () => { wantFull = !wantFull; write('takibi-camp-full', wantFull ? 'on' : 'off'); fullUI(); if (wantFull) enterFull(); else if (isFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); };
+  $('how').hidden = isApp || self !== top || !matchMedia('(pointer: coarse)').matches; // 他のページに埋め込まれているときは出さない
   $('how').onclick = () => show('help'); $('back').onclick = () => show('title');
-  function start() { if (!ac) try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch {} ac?.resume?.(); show(null); enterFull(); }
+  function start() { if (!ac) try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch {} ac?.resume?.(); show(null); }
   function snapCam() { View.cam.x = A.G.player.x; View.cam.z = A.G.player.z; View.parts = []; View.texts = []; View.storm = 0; }
   $('start').onclick = start; $('resume').onclick = start; $('go').onclick = start;
   $('open').onclick = () => { $('sure').hidden = true; $('reset').hidden = false; save(); show('menu'); };
